@@ -272,6 +272,7 @@
     <string name="dark">ダーク</string>
     <string name="full_screen_cover_art_subtitle">正方形のジャケットの代わりにカバーをプレイヤーの端まで広げます</string>
     <string name="portrait_cover_art">4:3 カバーアート</string>
+    <string name="portrait_animated_cover_art">利用可能な場合は 3:4 のアニメーションカバーを使用</string>
     <string name="full_screen_detail_cover">アルバム/プレイリストの全画面カバー</string>
     <string name="full_screen_detail_cover_subtitle">アルバムとプレイリストのカバーを枠に収めず、ページの端まで広げます</string>
     <string name="animated_cover_art_subtitle">静止画のジャケットの代わりに一部のリリースが持つループ動画を再生します</string>
@@ -1031,6 +1032,11 @@
 
     <string name="convert_to_audio">音声に変換</string>
     <string name="convert_to_video">動画に変換</string>
+    <string name="track_artwork_mode">カバーアートモード</string>
+    <string name="track_artwork_global">全体設定</string>
+    <string name="track_artwork_square">正方形のカバーアート</string>
+    <string name="track_artwork_apple">Apple アニメーションカバーアート</string>
+    <string name="track_artwork_spotify">Spotify Canvas</string>
 
     <string name="converting_to_audio">音声に変換中…</string>
 

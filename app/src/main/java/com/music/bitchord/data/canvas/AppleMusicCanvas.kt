@@ -320,8 +320,8 @@ object AppleMusicCanvas {
     /**
      * The square rendition first — it fills a square sleeve without cropping.
      * The tall one is the same clip framed for a phone-shaped surface; the
-     * phone player takes it from [CanvasArtwork.portraitUrl], and it is the
-     * retry everywhere else when the square won't play.
+     * phone player may select it through the portrait motion-art setting, and
+     * it is the retry everywhere else when the square won't play.
      */
     private fun motionUrls(video: JsonObject): Pair<String, String?>? {
         val square = link(video, "motionDetailSquare") ?: link(video, "motionSquareVideo1x1")

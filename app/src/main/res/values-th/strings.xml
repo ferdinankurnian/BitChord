@@ -152,6 +152,11 @@
     <string name="download_wifi_only">ดาวน์โหลดผ่าน Wi-Fi เท่านั้น</string>
     <string name="convert_to_audio">แปลงเป็นเสียง</string>
     <string name="convert_to_video">แปลงเป็นวิดีโอ</string>
+    <string name="track_artwork_mode">โหมดปกอัลบั้ม</string>
+    <string name="track_artwork_global">ตั้งค่าทั่วไป</string>
+    <string name="track_artwork_square">ปกอัลบั้มทรงจัตุรัส</string>
+    <string name="track_artwork_apple">ปกอัลบั้มเคลื่อนไหวของ Apple</string>
+    <string name="track_artwork_spotify">Spotify Canvas</string>
     <string name="converting_to_audio">กำลังแปลงเป็นเสียง…</string>
     <string name="revert_to_original">กลับไปใช้ต้นฉบับ</string>
     <string name="spatial_audio">เสียงเชิงพื้นที่</string>
@@ -298,6 +303,7 @@
     <string name="dark">มืด</string>
     <string name="full_screen_cover_art_subtitle">ขยายปกอัลบั้มเต็มขอบเครื่องเล่นแทนปกสี่เหลี่ยมจัตุรัส</string>
     <string name="portrait_cover_art">ปกอัลบั้ม 4:3</string>
+    <string name="portrait_animated_cover_art">ใช้ปกเคลื่อนไหว 3:4 เมื่อมีให้บริการ</string>
     <string name="full_screen_detail_cover">ปกอัลบั้ม/เพลย์ลิสต์เต็มจอ</string>
     <string name="full_screen_detail_cover_subtitle">ขยายปกอัลบั้มและเพลย์ลิสต์เต็มขอบหน้าแทนการแสดงในกรอบ</string>
     <string name="animated_cover_art_subtitle">เล่นวิดีโอวนซ้ำที่บางผลงานมีให้แทนปกนิ่ง</string>

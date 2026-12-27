@@ -78,12 +78,10 @@ object AppUpdateChecker {
     private var activeCall: Call? = null
 
     /**
-     * Where releases are published, from v1.12 on. Builds before v1.11.1 still
-     * ask the repo's old address, kushagrasinghx/BitChord, and reach these
-     * releases only through GitHub's redirect for a transferred repo, which
-     * lasts as long as no new repo takes that old name.
+     * This fork is the update source for builds with fork-specific fixes.
+     * Falling back to upstream could replace those builds with upstream APKs.
      */
-    private const val RELEASE_REPO = "TeamBitChord/BitChord"
+    private const val RELEASE_REPO = "ferdinankurnian/BitChord"
 
     private fun releasesUrl(repo: String) = "https://api.github.com/repos/$repo/releases"
     private fun latestReleaseUrl(repo: String) = "${releasesUrl(repo)}/latest"

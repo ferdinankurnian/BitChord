@@ -278,6 +278,7 @@
     <string name="dark">Sombre</string>
     <string name="full_screen_cover_art_subtitle">Étend la pochette jusqu\'aux bords du lecteur au lieu d\'un carré</string>
     <string name="portrait_cover_art">Pochette 4:3</string>
+    <string name="portrait_animated_cover_art">Utiliser une pochette animée 3:4 lorsqu\'elle est disponible</string>
     <string name="full_screen_detail_cover">Pochette d\'album/playlist plein écran</string>
     <string name="full_screen_detail_cover_subtitle">Étend les pochettes d\'albums et de playlists jusqu\'aux bords de la page au lieu d\'un cadre</string>
     <string name="animated_cover_art_subtitle">Lit la vidéo en boucle que proposent certaines sorties au lieu d\'une pochette fixe</string>
@@ -921,6 +922,11 @@
 
     <string name="convert_to_audio">Convertir en audio</string>
     <string name="convert_to_video">Convertir en vidéo</string>
+    <string name="track_artwork_mode">Mode de pochette</string>
+    <string name="track_artwork_global">Paramètres globaux</string>
+    <string name="track_artwork_square">Pochette carrée</string>
+    <string name="track_artwork_apple">Pochette animée Apple</string>
+    <string name="track_artwork_spotify">Spotify Canvas</string>
 
     <string name="converting_to_audio">Conversion en audio…</string>
 

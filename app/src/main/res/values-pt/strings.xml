@@ -279,6 +279,7 @@
     <string name="dark">Escuro</string>
     <string name="full_screen_cover_art_subtitle">Estende a capa até as bordas do player em vez de um quadrado</string>
     <string name="portrait_cover_art">Capa 4:3</string>
+    <string name="portrait_animated_cover_art">Usar capa animada 3:4 quando disponível</string>
     <string name="full_screen_detail_cover">Capa de álbum/playlist em tela cheia</string>
     <string name="full_screen_detail_cover_subtitle">Estende as capas de álbuns e playlists até as bordas da página em vez de emoldurá-las</string>
     <string name="animated_cover_art_subtitle">Reproduz o vídeo em loop que alguns lançamentos trazem em vez de uma capa estática</string>
@@ -925,6 +926,11 @@
 
     <string name="convert_to_audio">Converter para áudio</string>
     <string name="convert_to_video">Converter para vídeo</string>
+    <string name="track_artwork_mode">Modo de capa</string>
+    <string name="track_artwork_global">Configurações globais</string>
+    <string name="track_artwork_square">Capa quadrada</string>
+    <string name="track_artwork_apple">Capa animada da Apple</string>
+    <string name="track_artwork_spotify">Spotify Canvas</string>
 
     <string name="converting_to_audio">Convertendo para áudio…</string>
 

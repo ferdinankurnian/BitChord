@@ -277,6 +277,7 @@
     <string name="dark">डार्क</string>
     <string name="full_screen_cover_art_subtitle">चौकोर स्लीव के बजाय कवर को प्लेयर के किनारों तक ले जाता है</string>
     <string name="portrait_cover_art">4:3 कवर आर्ट</string>
+    <string name="portrait_animated_cover_art">उपलब्ध होने पर 3:4 एनिमेटेड कवर आर्ट उपयोग करें</string>
     <string name="full_screen_detail_cover">फ़ुल-स्क्रीन एल्बम/प्लेलिस्ट कवर</string>
     <string name="full_screen_detail_cover_subtitle">एल्बम और प्लेलिस्ट कवर को फ़्रेम के बजाय पेज के किनारों तक ले जाता है</string>
     <string name="animated_cover_art_subtitle">स्थिर स्लीव के बजाय कुछ रिलीज़ में मौजूद लूपिंग वीडियो चलाता है</string>
@@ -920,6 +921,11 @@
 
     <string name="convert_to_audio">ऑडियो में बदलें</string>
     <string name="convert_to_video">वीडियो में बदलें</string>
+    <string name="track_artwork_mode">कवर आर्ट मोड</string>
+    <string name="track_artwork_global">वैश्विक सेटिंग्स</string>
+    <string name="track_artwork_square">वर्गाकार कवर आर्ट</string>
+    <string name="track_artwork_apple">Apple एनिमेटेड कवर आर्ट</string>
+    <string name="track_artwork_spotify">Spotify Canvas</string>
 
     <string name="converting_to_audio">ऑडियो में बदला जा रहा है…</string>
 

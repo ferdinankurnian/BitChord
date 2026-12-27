@@ -158,6 +158,11 @@
     <string name="download_wifi_only">Yalnızca Wi-Fi üzerinden indir</string>
     <string name="convert_to_audio">Sese dönüştür</string>
     <string name="convert_to_video">Videoya dönüştür</string>
+    <string name="track_artwork_mode">Kapak resmi modu</string>
+    <string name="track_artwork_global">Genel ayarlar</string>
+    <string name="track_artwork_square">Kare kapak resmi</string>
+    <string name="track_artwork_apple">Apple hareketli kapak resmi</string>
+    <string name="track_artwork_spotify">Spotify Canvas</string>
     <string name="converting_to_audio">Sese dönüştürülüyor…</string>
     <string name="revert_to_original">Orijinaline geri dön</string>
     <string name="spatial_audio">Uzamsal ses</string>
@@ -304,6 +309,7 @@
     <string name="dark">Koyu</string>
     <string name="full_screen_cover_art_subtitle">Kapağı kare bir kılıf yerine oynatıcının kenarlarına kadar uzatır</string>
     <string name="portrait_cover_art">4:3 kapak resmi</string>
+    <string name="portrait_animated_cover_art">Uygunsa 3:4 hareketli kapak resmi kullan</string>
     <string name="full_screen_detail_cover">Tam ekran albüm/çalma listesi kapağı</string>
     <string name="full_screen_detail_cover_subtitle">Albüm ve çalma listesi kapaklarını çerçeve yerine sayfanın kenarlarına kadar uzatır</string>
     <string name="animated_cover_art_subtitle">Bazı sürümlerin geldiği döngülü videoyu sabit bir kılıf yerine oynatır</string>

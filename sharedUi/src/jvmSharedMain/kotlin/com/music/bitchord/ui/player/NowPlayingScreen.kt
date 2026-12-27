@@ -1042,6 +1042,10 @@ fun NowPlayingScreen(
      */
     onLiveCanvasChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
+    savedLyricsSource: LyricsSource? = null,
+    savingLyricsSource: LyricsSource? = null,
+    lyricsSaveErrorSource: LyricsSource? = null,
+    onSaveLyricsForTrack: (LyricsSource) -> Unit = {},
 ) {
     val density = LocalDensity.current
     val haptics = rememberHaptics()
@@ -1121,8 +1125,9 @@ fun NowPlayingScreen(
     val squareVideo = videoMode && VideoThumbnails.square
     val fullCanvasWindow = playerFillsWindow(windowWidth)
     val fullBleedArt by PlayerSettings.fullBleedArtwork.collectAsStateWithLifecycle()
+    val portraitAnimatedCanvas by PlayerSettings.portraitAnimatedCanvas.collectAsStateWithLifecycle()
     val sessionCanvas = rememberCanvasArtwork(song)?.takeUnless { videoMode }
-        ?.nowPlayingRendition(fullCanvasWindow)
+        ?.nowPlayingRendition(fullCanvasWindow && portraitAnimatedCanvas)
     val coverEntry = remember(song.videoId, song.queueEntryId, queue, queueIndex) {
         coverOccurrence(song, queue, queueIndex)
     }
@@ -2058,6 +2063,10 @@ fun NowPlayingScreen(
                 currentSource = lyricsSource,
                 states = lyricsProviderStates,
                 onSelect = onSelectLyricsProvider,
+                savedSource = savedLyricsSource,
+                savingSource = savingLyricsSource,
+                saveErrorSource = lyricsSaveErrorSource,
+                onSave = onSaveLyricsForTrack,
                 onDismiss = { showLyricsProviders = false },
             )
         }

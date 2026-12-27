@@ -287,6 +287,7 @@
     <string name="dark">Тёмная</string>
     <string name="full_screen_cover_art_subtitle">Растягивает обложку до краёв плеера вместо квадратного варианта</string>
     <string name="portrait_cover_art">Обложка 4:3</string>
+    <string name="portrait_animated_cover_art">Использовать анимированную обложку 3:4, если доступна</string>
     <string name="full_screen_detail_cover">Обложка альбома/плейлиста на весь экран</string>
     <string name="full_screen_detail_cover_subtitle">Растягивает обложки альбомов и плейлистов до краёв страницы вместо рамки</string>
     <string name="animated_cover_art_subtitle">Воспроизводит зацикленное видео, которое есть у некоторых релизов вместо неподвижной обложки</string>
@@ -948,6 +949,11 @@
 
     <string name="convert_to_audio">Конвертировать в аудио</string>
     <string name="convert_to_video">Преобразовать в видео</string>
+    <string name="track_artwork_mode">Режим обложки</string>
+    <string name="track_artwork_global">Глобальные настройки</string>
+    <string name="track_artwork_square">Квадратная обложка</string>
+    <string name="track_artwork_apple">Анимированная обложка Apple</string>
+    <string name="track_artwork_spotify">Spotify Canvas</string>
 
     <string name="converting_to_audio">Конвертация в аудио…</string>
 

@@ -194,6 +194,11 @@
     <string name="download_wifi_only">Ladda ner endast via Wi-Fi</string>
     <string name="convert_to_audio">Konvertera till ljud</string>
     <string name="convert_to_video">Konvertera till video</string>
+    <string name="track_artwork_mode">Omslagsläge</string>
+    <string name="track_artwork_global">Globala inställningar</string>
+    <string name="track_artwork_square">Fyrkantigt omslag</string>
+    <string name="track_artwork_apple">Animerat Apple-omslag</string>
+    <string name="track_artwork_spotify">Spotify Canvas</string>
     <string name="converting_to_audio">Konverterar till ljud…</string>
     <string name="revert_to_original">Återställ till original</string>
     <string name="upgrade_quality">Uppgradera kvalitet</string>
@@ -423,6 +428,7 @@
     <string name="dark">Mörkt</string>
     <string name="full_screen_cover_art_subtitle">Drar omslaget till kanterna på spelaren istället för en kvadratisk fodral</string>
     <string name="portrait_cover_art">4:3-omslag</string>
+    <string name="portrait_animated_cover_art">Använd animerat 3:4-omslag när det finns</string>
     <string name="animated_cover_art_subtitle">Spelar den loopande video som vissa utgåvor levererar istället för ett stilla omslag</string>
     <string name="dont_repeat_songs_subtitle">AutoPlay föreslår inte en låt som redan spelats eller föreslagits den här sessionen</string>
     <string name="download_quality_subtitle">%1$s per spår, oavsett anslutning</string>

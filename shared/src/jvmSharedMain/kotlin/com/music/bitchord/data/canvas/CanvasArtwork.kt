@@ -13,6 +13,24 @@ import java.util.Locale
  */
 enum class CanvasSource { SPOTIFY, APPLE, OTHER }
 
+/** Per-track artwork choice; [GLOBAL] defers to the app's normal provider settings. */
+enum class TrackArtworkMode { GLOBAL, SQUARE, APPLE, SPOTIFY }
+
+fun nextTrackArtworkMode(current: TrackArtworkMode, availableSources: Set<CanvasSource>): TrackArtworkMode {
+    val modes = TrackArtworkMode.entries
+    val currentIndex = modes.indexOf(current)
+    repeat(modes.size) { step ->
+        val candidate = modes[(currentIndex + step + 1) % modes.size]
+        val available = when (candidate) {
+            TrackArtworkMode.GLOBAL, TrackArtworkMode.SQUARE -> true
+            TrackArtworkMode.APPLE -> CanvasSource.APPLE in availableSources
+            TrackArtworkMode.SPOTIFY -> CanvasSource.SPOTIFY in availableSources
+        }
+        if (available) return candidate
+    }
+    return TrackArtworkMode.GLOBAL
+}
+
 /**
  * A looping video that stands in for a track's cover art — what Spotify calls
  * a Canvas and Apple calls motion artwork.
@@ -31,9 +49,9 @@ data class CanvasArtwork(
     val album: String? = null,
     val source: CanvasSource = CanvasSource.OTHER,
     /**
-     * The same clip framed 3:4, when the provider has one. Only the phone
-     * player takes it (it runs the clip under the whole screen); everywhere
-     * else keeps the square [url].
+     * The same clip framed 3:4, when the provider has one. The phone player's
+     * portrait-motion-art preference selects it independently of the still
+     * cover's shape; other surfaces keep the square [url].
      */
     val portraitUrl: String? = null,
 ) {

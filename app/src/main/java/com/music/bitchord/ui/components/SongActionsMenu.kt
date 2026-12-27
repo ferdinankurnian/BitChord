@@ -63,6 +63,7 @@ import com.music.bitchord.data.model.ArtistRef
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.canvas.TrackArtworkMode
 import com.music.bitchord.data.model.usesDeviceLikes
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.model.openableArtists
@@ -166,6 +167,11 @@ fun SongActionsMenu(
     onToggleAudioVersion: (() -> Unit)? = null,
     /** Which cut is playing now, so the row can offer the other one. */
     isAudioVersion: Boolean = false,
+    /** The playing track's artwork choice, or null outside its player menu. */
+    trackArtworkMode: TrackArtworkMode? = null,
+    /** Whether provider availability has finished loading for the artwork toggle. */
+    trackArtworkSourcesReady: Boolean = false,
+    onCycleTrackArtworkMode: (() -> Unit)? = null,
     /**
      * A switch already looked for the other cut and found none: the row says
      * so, greyed out, rather than offering the same dead end again.
@@ -264,11 +270,11 @@ fun SongActionsMenu(
         // below mean anything — there is no point rating, queueing or
         // downloading the wrong version of a song.
         //
-        // The two are never both present — one is offered for a track playing
-        // a substituted copy, the other for a track held on YouTube's own —
-        // and between them they are the whole of the choice, which is why they
-        // sit in the same group.
-        if (onRollbackToOriginal != null || onUpgradeQuality != null || onToggleAudioVersion != null) {
+        // The version rows lead the group when offered; artwork mode follows
+        // them because it is another choice about this currently playing track.
+        if (onRollbackToOriginal != null || onUpgradeQuality != null || onToggleAudioVersion != null ||
+            onCycleTrackArtworkMode != null
+        ) {
             if (startsGroup()) IosMenuSeparator()
             (onRollbackToOriginal ?: onUpgradeQuality)?.let {
                 ActionRow(
@@ -302,6 +308,29 @@ fun SongActionsMenu(
                     accent = palette.accent,
                     enabled = !audioVersionMissing,
                     onClick = it,
+                )
+            }
+            onCycleTrackArtworkMode?.let { cycle ->
+                val mode = trackArtworkMode ?: TrackArtworkMode.GLOBAL
+                ActionRow(
+                    icon = when (mode) {
+                        TrackArtworkMode.GLOBAL -> SfIcons.Tune
+                        TrackArtworkMode.SQUARE -> SfIcons.Album
+                        TrackArtworkMode.APPLE -> SfIcons.Animation
+                        TrackArtworkMode.SPOTIFY -> SfIcons.MusicNote
+                    },
+                    label = stringResource(R.string.track_artwork_mode),
+                    value = stringResource(
+                        when (mode) {
+                            TrackArtworkMode.GLOBAL -> R.string.track_artwork_global
+                            TrackArtworkMode.SQUARE -> R.string.track_artwork_square
+                            TrackArtworkMode.APPLE -> R.string.track_artwork_apple
+                            TrackArtworkMode.SPOTIFY -> R.string.track_artwork_spotify
+                        },
+                    ),
+                    accent = palette.accent,
+                    enabled = trackArtworkSourcesReady,
+                    onClick = cycle,
                 )
             }
         }

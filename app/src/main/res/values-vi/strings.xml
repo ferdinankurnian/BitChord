@@ -158,6 +158,11 @@
     <string name="download_wifi_only">Chỉ tải xuống qua Wi-Fi</string>
     <string name="convert_to_audio">Chuyển đổi thành âm thanh</string>
     <string name="convert_to_video">Chuyển đổi thành video</string>
+    <string name="track_artwork_mode">Chế độ ảnh bìa</string>
+    <string name="track_artwork_global">Cài đặt chung</string>
+    <string name="track_artwork_square">Ảnh bìa vuông</string>
+    <string name="track_artwork_apple">Ảnh bìa động của Apple</string>
+    <string name="track_artwork_spotify">Spotify Canvas</string>
     <string name="converting_to_audio">Đang chuyển đổi thành âm thanh…</string>
     <string name="revert_to_original">Khôi phục về bản gốc</string>
     <string name="upgrade_quality">Nâng cấp chất lượng</string>
@@ -316,6 +321,7 @@
     <string name="dark">Tối</string>
     <string name="full_screen_cover_art_subtitle">Mở rộng ảnh bìa ra các cạnh của trình phát thay vì khung vuông</string>
     <string name="portrait_cover_art">Ảnh bìa 4:3</string>
+    <string name="portrait_animated_cover_art">Dùng ảnh bìa động 3:4 khi có sẵn</string>
     <string name="full_screen_detail_cover">Ảnh bìa album/danh sách phát toàn màn hình</string>
     <string name="full_screen_detail_cover_subtitle">Mở rộng ảnh bìa album và danh sách phát ra các cạnh trang thay vì khung</string>
     <string name="animated_cover_art_subtitle">Phát video vòng lặp mà một số bản phát hành cung cấp thay vì ảnh tĩnh</string>

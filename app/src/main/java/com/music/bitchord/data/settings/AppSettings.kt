@@ -15,6 +15,7 @@ import com.music.bitchord.auth.AuthStore
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.scrobbling.ScrobbleRetry
 import com.music.bitchord.data.canvas.SpotifyToken
+import com.music.bitchord.data.canvas.TrackArtworkMode
 import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.proxy.ProxyConfig
 import com.music.bitchord.data.proxy.ProxyProtocol
@@ -25,6 +26,7 @@ import com.music.bitchord.playback.AutoMixVisualFeed
 import com.music.bitchord.playback.EqLayout
 import com.music.bitchord.playback.EqualizerPreset
 import com.music.bitchord.ui.player.AutoMixArtworkPreferences
+import com.music.bitchord.ui.player.LyricsDisplayMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
@@ -199,6 +201,9 @@ enum class SongSort {
  * same flows and applies changes to the live ExoPlayer instance immediately —
  * no restart, no rebinding.
  */
+internal fun lyricsDisplayModeFromPreference(value: String?): LyricsDisplayMode =
+    LyricsDisplayMode.entries.firstOrNull { it.name == value } ?: LyricsDisplayMode.Original
+
 object AppSettings {
 
     private lateinit var prefs: SharedPreferences
@@ -696,6 +701,9 @@ object AppSettings {
      */
     val translationLanguage = MutableStateFlow("")
 
+    /** The lyrics presentation mode to carry across tracks and app launches. */
+    val lyricsDisplayMode = MutableStateFlow(LyricsDisplayMode.Original)
+
     /**
      * Plays a looping video behind the cover art on the player when one is
      * published for the track — Spotify's Canvas, Apple's motion artwork.
@@ -706,6 +714,10 @@ object AppSettings {
      * all. See [CanvasRepository][com.music.bitchord.data.canvas.CanvasRepository].
      */
     val animatedCanvas = MutableStateFlow(true)
+    /** Uses a provider's 3:4 motion-art rendition without changing the still cover's shape. */
+    val portraitAnimatedCanvas = MutableStateFlow(true)
+    /** Track-specific artwork choices; absent entries follow the app-wide settings. */
+    val trackArtworkModes = MutableStateFlow<Map<String, TrackArtworkMode>>(emptyMap())
     val disableArtistVideo = MutableStateFlow(false)
 
     /**
@@ -1367,11 +1379,25 @@ object AppSettings {
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
             .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
         translationLanguage.value = prefs.getString(KEY_TRANSLATION_LANGUAGE, "").orEmpty()
+        lyricsDisplayMode.value = lyricsDisplayModeFromPreference(
+            prefs.getString(KEY_LYRICS_DISPLAY_MODE, null),
+        )
         if (highPerformanceMode.value) {
             reduceAnimation.value = false
             reduceDynamicBlur.value = false
         }
         animatedCanvas.value = prefs.getBoolean(KEY_ANIMATED_CANVAS, true)
+        portraitAnimatedCanvas.value = prefs.getBoolean(KEY_PORTRAIT_ANIMATED_CANVAS, true)
+        trackArtworkModes.value = prefs.all.mapNotNull { (key, value) ->
+            val videoId = key.takeIf { it.startsWith(KEY_TRACK_ARTWORK_MODE_PREFIX) }
+                ?.removePrefix(KEY_TRACK_ARTWORK_MODE_PREFIX)
+                ?.takeIf { it.isNotBlank() }
+                ?: return@mapNotNull null
+            val mode = (value as? String)?.let { runCatching { TrackArtworkMode.valueOf(it) }.getOrNull() }
+                ?.takeUnless { it == TrackArtworkMode.GLOBAL }
+                ?: return@mapNotNull null
+            videoId to mode
+        }.toMap()
         disableArtistVideo.value = prefs.getBoolean(KEY_DISABLE_ARTIST_VIDEO, false)
         canvasOverCellular.value = prefs.getBoolean(KEY_CANVAS_OVER_CELLULAR, false)
         disableSpotifyCanvas.value = prefs.getBoolean(KEY_DISABLE_SPOTIFY_CANVAS, false)
@@ -2059,6 +2085,12 @@ object AppSettings {
         prefs.edit().putString(KEY_TRANSLATION_LANGUAGE, value).apply()
     }
 
+    fun setLyricsDisplayMode(value: LyricsDisplayMode) {
+        if (lyricsDisplayMode.value == value) return
+        lyricsDisplayMode.value = value
+        prefs.edit().putString(KEY_LYRICS_DISPLAY_MODE, value.name).apply()
+    }
+
     fun setSyncedLyrics(value: Boolean) {
         syncedLyrics.value = value
         prefs.edit().putBoolean(KEY_SYNCED_LYRICS, value).apply()
@@ -2156,6 +2188,22 @@ object AppSettings {
     fun setAnimatedCanvas(value: Boolean) {
         animatedCanvas.value = value
         prefs.edit().putBoolean(KEY_ANIMATED_CANVAS, value).apply()
+    }
+
+    fun setPortraitAnimatedCanvas(value: Boolean) {
+        portraitAnimatedCanvas.value = value
+        prefs.edit().putBoolean(KEY_PORTRAIT_ANIMATED_CANVAS, value).apply()
+    }
+
+    fun setTrackArtworkMode(videoId: String, mode: TrackArtworkMode) {
+        if (videoId.isBlank()) return
+        trackArtworkModes.value = trackArtworkModes.value.toMutableMap().apply {
+            if (mode == TrackArtworkMode.GLOBAL) remove(videoId) else put(videoId, mode)
+        }
+        prefs.edit().apply {
+            val key = KEY_TRACK_ARTWORK_MODE_PREFIX + videoId
+            if (mode == TrackArtworkMode.GLOBAL) remove(key) else putString(key, mode.name)
+        }.apply()
     }
 
     fun setDisableArtistVideo(value: Boolean) {
@@ -2929,7 +2977,10 @@ object AppSettings {
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
+    private const val KEY_LYRICS_DISPLAY_MODE = "lyrics_display_mode"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"
+    private const val KEY_PORTRAIT_ANIMATED_CANVAS = "portrait_animated_canvas"
+    private const val KEY_TRACK_ARTWORK_MODE_PREFIX = "track_artwork_mode."
     private const val KEY_DISABLE_ARTIST_VIDEO = "disable_artist_video"
     private const val KEY_CANVAS_OVER_CELLULAR = "canvas_over_cellular"
     private const val KEY_DISABLE_SPOTIFY_CANVAS = "disable_spotify_canvas"

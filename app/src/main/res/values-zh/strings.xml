@@ -272,6 +272,7 @@
     <string name="dark">深色</string>
     <string name="full_screen_cover_art_subtitle">让封面延伸至播放器边缘，而不是显示为方形</string>
     <string name="portrait_cover_art">4:3 封面</string>
+    <string name="portrait_animated_cover_art">可用时使用 3:4 动态封面</string>
     <string name="full_screen_detail_cover">全屏专辑/歌单封面</string>
     <string name="full_screen_detail_cover_subtitle">让专辑和歌单封面延伸至页面边缘，而不是显示为方形</string>
     <string name="animated_cover_art_subtitle">播放部分发行版自带的循环视频，而不是静态封面</string>
@@ -899,6 +900,11 @@
 
     <string name="convert_to_audio">转换为音频</string>
     <string name="convert_to_video">转换为视频</string>
+    <string name="track_artwork_mode">封面模式</string>
+    <string name="track_artwork_global">全局设置</string>
+    <string name="track_artwork_square">方形封面</string>
+    <string name="track_artwork_apple">Apple 动态封面</string>
+    <string name="track_artwork_spotify">Spotify Canvas</string>
 
     <string name="converting_to_audio">正在转换为音频…</string>
 

@@ -275,6 +275,7 @@
     <string name="dark">Ciemny</string>
     <string name="full_screen_cover_art_subtitle">Wyświetla okładkę na całym ekranie odtwarzacza zamiast kwadratowej okładki</string>
     <string name="portrait_cover_art">Okładka 4:3</string>
+    <string name="portrait_animated_cover_art">Używaj animowanej okładki 3:4, gdy jest dostępna</string>
     <string name="full_screen_detail_cover">Pełnoekranowa okładka albumu/playlisty</string>
     <string name="full_screen_detail_cover_subtitle">Wyświetla okładki albumów i playlist do krawędzi strony zamiast w ramce</string>
     <string name="animated_cover_art_subtitle">Odtwarza animowaną okładkę dostępną w niektórych wydaniach zamiast statycznej</string>
@@ -958,6 +959,11 @@
 
     <string name="convert_to_audio">Konwertuj na dźwięk</string>
     <string name="convert_to_video">Konwertuj na wideo</string>
+    <string name="track_artwork_mode">Tryb okładki</string>
+    <string name="track_artwork_global">Ustawienia globalne</string>
+    <string name="track_artwork_square">Kwadratowa okładka</string>
+    <string name="track_artwork_apple">Animowana okładka Apple</string>
+    <string name="track_artwork_spotify">Spotify Canvas</string>
 
     <string name="converting_to_audio">Konwertowanie na dźwięk…</string>
 

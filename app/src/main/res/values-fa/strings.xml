@@ -201,6 +201,11 @@
     <string name="download_wifi_only">دانلود فقط از طریق وای‌فای</string>
     <string name="convert_to_audio">تبدیل به صدا</string>
     <string name="convert_to_video">تبدیل به ویدیو</string>
+    <string name="track_artwork_mode">حالت جلد</string>
+    <string name="track_artwork_global">تنظیمات سراسری</string>
+    <string name="track_artwork_square">جلد مربع</string>
+    <string name="track_artwork_apple">جلد متحرک اپل</string>
+    <string name="track_artwork_spotify">Spotify Canvas</string>
     <string name="converting_to_audio">در حال تبدیل به صدا…</string>
     <string name="revert_to_original">بازگشت به نسخهٔ اصلی</string>
     <string name="upgrade_quality">ارتقای کیفیت</string>
@@ -440,6 +445,7 @@
     <string name="dark">تیره</string>
     <string name="full_screen_cover_art_subtitle">جلد را به‌جای قاب مربعی تا لبه‌های پخش‌کننده می‌کشاند</string>
     <string name="portrait_cover_art">جلد ۴:۳</string>
+    <string name="portrait_animated_cover_art">در صورت موجود بودن از جلد متحرک ۳:۴ استفاده کن</string>
     <string name="full_screen_detail_cover">جلد تمام‌صفحهٔ آلبوم/لیست پخش</string>
     <string name="full_screen_detail_cover_subtitle">جلد آلبوم‌ها و لیست‌های پخش را به‌جای قاب‌دار، تا لبه‌های صفحه می‌کشاند</string>
     <string name="show_total_duration">نمایش مدت‌زمان کل</string>

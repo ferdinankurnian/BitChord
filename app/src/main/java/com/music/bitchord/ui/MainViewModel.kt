@@ -24,6 +24,7 @@ import com.music.bitchord.data.stats.ListeningStats
 import com.music.bitchord.data.stats.ReplayPeriod
 import android.util.Log
 import java.io.File
+import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.withContext
@@ -37,6 +38,7 @@ import com.music.bitchord.data.spotify.SpotifyLibrary
 import com.music.bitchord.data.spotify.SpotifyTrack
 import com.music.bitchord.data.lyrics.EmbeddedLyrics
 import com.music.bitchord.data.lyrics.LyricLine
+import com.music.bitchord.data.lyrics.LyricsOverrideStore
 import com.music.bitchord.data.lyrics.LyricsRepository
 import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.settings.AppSettings
@@ -125,6 +127,7 @@ enum class SearchSource { YOUTUBE, LIBRARY, ADDONS }
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val authStore = AuthStore(app)
+    private val lyricsOverrideStore = LyricsOverrideStore(File(app.filesDir, "lyrics-overrides"))
 
     // Process-wide, so the playback service offers Like on the same tracks.
     private val _signedIn = SignedIn.state(app)
@@ -383,6 +386,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Completed hits are retained for the playing track so choosing one is instant. */
     private val lyricsProviderResults = ConcurrentHashMap<LyricsSource, LyricsRepository.Result>()
+    private val _lyricsOverrideSource = MutableStateFlow<LyricsSource?>(null)
+    val lyricsOverrideSource: StateFlow<LyricsSource?> = _lyricsOverrideSource.asStateFlow()
+    private val _lyricsOverrideSavingSource = MutableStateFlow<LyricsSource?>(null)
+    val lyricsOverrideSavingSource: StateFlow<LyricsSource?> = _lyricsOverrideSavingSource.asStateFlow()
+    private val _lyricsOverrideSaveErrorSource = MutableStateFlow<LyricsSource?>(null)
+    val lyricsOverrideSaveErrorSource: StateFlow<LyricsSource?> =
+        _lyricsOverrideSaveErrorSource.asStateFlow()
 
     private data class LyricsRequest(
         val videoId: String,
@@ -447,6 +457,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         manualLyricsJobs.values.forEach(Job::cancel)
         manualLyricsJobs.clear()
         lyricsProviderResults.clear()
+        _lyricsOverrideSource.value = null
+        _lyricsOverrideSavingSource.value = null
+        _lyricsOverrideSaveErrorSource.value = null
         _lyricsProviderStates.value =
             LyricsSource.entries.associateWith { LyricsProviderState.NOT_FETCHED }
         _lyrics.value = null
@@ -461,6 +474,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         _lyricsChecked.value = false
         lyricsJob = viewModelScope.launch {
+            val savedOverride = try {
+                withContext(Dispatchers.IO) { lyricsOverrideStore.load(videoId) }
+            } catch (error: IOException) {
+                Log.w("BitChordLyrics", "Could not read saved lyrics for $videoId", error)
+                null
+            }
+            if (savedOverride != null && selectedLyricsSource == null) {
+                lyricsProviderResults[savedOverride.source] = savedOverride
+                _lyricsProviderStates.update {
+                    it + (savedOverride.source to LyricsProviderState.FOUND)
+                }
+                _lyricsOverrideSource.value = savedOverride.source
+                selectedLyricsSource = savedOverride.source
+                showLyricsResult(savedOverride)
+                return@launch
+            }
             // The file first, and without the duration gate below: a length is
             // only needed to *match* a track against a stranger's database, and
             // nothing is being matched here — these lyrics were written into
@@ -509,6 +538,49 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _lyricsSource.value = selected?.source
             }
             _lyricsChecked.value = true
+        }
+    }
+
+    fun saveLyricsForTrack(source: LyricsSource) {
+        val request = currentLyricsRequest ?: return
+        val result = lyricsProviderResults[source] ?: return
+        if (_lyricsOverrideSavingSource.value != null) return
+
+        val generation = lyricsGeneration
+        _lyricsOverrideSavingSource.value = source
+        _lyricsOverrideSaveErrorSource.value = null
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    lyricsOverrideStore.save(request.videoId, result)
+                }
+            } catch (error: IOException) {
+                if (generation == lyricsGeneration) {
+                    Log.w("BitChordLyrics", "Could not save lyrics for ${request.videoId}", error)
+                    _lyricsOverrideSavingSource.value = null
+                    _lyricsOverrideSaveErrorSource.value = source
+                }
+                return@launch
+            }
+            if (generation != lyricsGeneration) return@launch
+
+            lyricsGeneration += 1
+            lyricsJob?.cancel()
+            manualLyricsJobs.values.forEach(Job::cancel)
+            manualLyricsJobs.clear()
+            selectedLyricsSource = source
+            _lyricsOverrideSource.value = source
+            _lyricsOverrideSavingSource.value = null
+            _lyricsProviderStates.update { states ->
+                states.mapValues { (_, state) ->
+                    if (state == LyricsProviderState.FETCHING) {
+                        LyricsProviderState.NOT_FETCHED
+                    } else {
+                        state
+                    }
+                } + (source to LyricsProviderState.FOUND)
+            }
+            showLyricsResult(result)
         }
     }
 

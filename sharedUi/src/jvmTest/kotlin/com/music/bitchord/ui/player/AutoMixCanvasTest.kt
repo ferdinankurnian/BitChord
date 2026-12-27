@@ -2,6 +2,8 @@ package com.music.bitchord.ui.player
 
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.canvas.CanvasSource
+import com.music.bitchord.data.canvas.TrackArtworkMode
+import com.music.bitchord.data.canvas.nextTrackArtworkMode
 import com.music.bitchord.data.model.QueueEntryIdentity
 import com.music.bitchord.playback.AutoMixArtworkTuning
 import com.music.bitchord.playback.AutoMixArtworkWindow
@@ -24,6 +26,33 @@ class AutoMixCanvasTest {
         AutoMixVisualTrack(outgoing, 0, null),
         AutoMixVisualTrack(incoming, 1, null),
     )
+
+    @Test
+    fun artworkModeCycleSkipsProvidersWithoutMatchingArtwork() {
+        assertEquals(
+            TrackArtworkMode.SQUARE,
+            nextTrackArtworkMode(TrackArtworkMode.GLOBAL, emptySet()),
+        )
+        assertEquals(
+            TrackArtworkMode.GLOBAL,
+            nextTrackArtworkMode(TrackArtworkMode.SQUARE, emptySet()),
+        )
+        assertEquals(
+            TrackArtworkMode.SPOTIFY,
+            nextTrackArtworkMode(TrackArtworkMode.SQUARE, setOf(CanvasSource.SPOTIFY)),
+        )
+        assertEquals(
+            TrackArtworkMode.GLOBAL,
+            nextTrackArtworkMode(
+                TrackArtworkMode.SPOTIFY,
+                setOf(CanvasSource.APPLE, CanvasSource.SPOTIFY),
+            ),
+        )
+        assertEquals(
+            TrackArtworkMode.SPOTIFY,
+            nextTrackArtworkMode(TrackArtworkMode.APPLE, setOf(CanvasSource.SPOTIFY)),
+        )
+    }
 
     @Test
     fun disablingArtworkRejectsTheHeldGenerationButNotTheNextMix() {
@@ -107,6 +136,21 @@ class AutoMixCanvasTest {
         assertFalse(tracks.freezeOutgoing)
         assertTrue(CanvasArtwork("x", source = CanvasSource.SPOTIFY).retiresBeforeAutoMix)
         assertFalse(square.retiresBeforeAutoMix)
+    }
+
+    @Test
+    fun portraitMotionArtCanBeSelectedWhileSquareRenditionRemainsAvailable() {
+        val apple = CanvasArtwork(
+            url = "square.m3u8",
+            portraitUrl = "portrait.m3u8",
+            source = CanvasSource.APPLE,
+        )
+
+        assertEquals("square.m3u8", apple.nowPlayingRendition(usePortrait = false).url)
+        val portrait = apple.nowPlayingRendition(usePortrait = true)
+        assertEquals("portrait.m3u8", portrait.url)
+        assertEquals("square.m3u8", portrait.fallbackUrl)
+        assertNull(portrait.portraitUrl)
     }
 
     @Test
