@@ -32,10 +32,10 @@ jobs:
       - name: Run tests and build dev APK
         run: |
           chmod +x gradlew
-          ./gradlew testDevDebugUnitTest assembleDevDebug
+          ./gradlew testDevDebugUnitTest :app:assembleDevBenchmark
 
       - uses: actions/upload-artifact@v4
         with:
-          name: bitchord-dev-debug
-          path: app/build/outputs/apk/dev/debug/*.apk
+          name: bitchord-dev-benchmark
+          path: app/build/outputs/apk/dev/benchmark/*.apk
           if-no-files-found: error
