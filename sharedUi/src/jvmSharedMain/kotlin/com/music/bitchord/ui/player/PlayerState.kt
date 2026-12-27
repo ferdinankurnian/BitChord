@@ -27,6 +27,7 @@ import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.canvas.CanvasSource
+import com.music.bitchord.data.canvas.TrackArtworkMode
 import com.music.bitchord.data.model.PLAYER_ART_MEMORY_CACHE_KEY_EXTRA
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
@@ -47,10 +48,15 @@ internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
     val disableSpotifyCanvas by PlayerSettings.disableSpotifyCanvas.collectAsStateWithLifecycle()
     val prioritizeSpotifyCanvas by PlayerSettings.prioritizeSpotifyCanvas.collectAsStateWithLifecycle()
     val meteredConnection by PlayerSettings.meteredConnection.collectAsStateWithLifecycle()
-    // The switch turns the feature off outright; this is the narrower "not
-    // over cellular" case — see [PlayerSettings.canvasOverCellular] for why a
-    // clip's own loop makes that worth guarding separately from a still image.
-    val canvasAllowedNow = canvasEnabled && (meteredConnection != true || canvasOverCellular)
+    val trackArtworkModes by PlayerSettings.trackArtworkModes.collectAsStateWithLifecycle()
+    val artworkMode = trackArtworkModes[song.videoId] ?: TrackArtworkMode.GLOBAL
+    // A per-track provider choice can opt that song into motion artwork even
+    // when the global switch is off. The cellular ceiling still applies to
+    // both paths — a clip loops for the whole track, unlike a still image.
+    val explicitlySelectedCanvas = artworkMode == TrackArtworkMode.APPLE ||
+        artworkMode == TrackArtworkMode.SPOTIFY
+    val canvasAllowedNow = (canvasEnabled || explicitlySelectedCanvas) &&
+        (meteredConnection != true || canvasOverCellular)
     // Keyed on the song's identity rather than its videoId: a version switch
     // swaps the videoId for another cut of the *same* song, and a canvas is
     // searched for by title and artist — resetting here threw the clip out
@@ -59,10 +65,17 @@ internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
     // clean; the same-titled-impostor case is guarded where the clip is
     // adopted, by [CanvasArtwork.matches].
     var canvas by remember(song.title, song.artist) { mutableStateOf<CanvasArtwork?>(null) }
-    LaunchedEffect(song.videoId, song.albumName, canvasAllowedNow, prioritizeSpotifyCanvas, disableSpotifyCanvas) {
-        if (!canvasAllowedNow) {
+    LaunchedEffect(
+        song.videoId, song.albumName, canvasAllowedNow, prioritizeSpotifyCanvas, disableSpotifyCanvas, artworkMode,
+    ) {
+        if (!canvasAllowedNow || artworkMode == TrackArtworkMode.SQUARE) {
             canvas = null
             return@LaunchedEffect
+        }
+        val source = when (artworkMode) {
+            TrackArtworkMode.APPLE -> CanvasSource.APPLE
+            TrackArtworkMode.SPOTIFY -> CanvasSource.SPOTIFY
+            TrackArtworkMode.GLOBAL, TrackArtworkMode.SQUARE -> null
         }
         // Anything already settled for this track paints immediately: a
         // reopened player, or a track coming round again in the queue.
@@ -72,11 +85,11 @@ internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
         // search, so the same clip — and only while it still *answers* to
         // what is playing: [CanvasArtwork.matches] is what stops a preserved
         // clip from being a different song's that happens to share a title.
-        canvas = PlayerPlatform.host.cachedCanvas(song)
+        canvas = if (source == null) PlayerPlatform.host.cachedCanvas(song)
             ?: canvas?.takeIf {
                 (!disableSpotifyCanvas || it.source != CanvasSource.SPOTIFY) &&
                     it.matches(song.title, song.artist, song.albumName)
-            }
+            } else PlayerPlatform.host.cachedCanvas(song, source)
 
         // The album name is looked up separately and lands a moment after the
         // player opens, and it is the field that makes the catalogue searches
@@ -87,10 +100,25 @@ internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
         if (canvas == null && song.albumName == null) delay(ALBUM_SETTLE_MS)
         // Keep what an earlier pass found if this one comes back empty, rather
         // than pulling a playing clip out from under itself.
-        canvas = PlayerPlatform.host.canvasFor(song) ?: canvas
+        canvas = if (source == null) {
+            PlayerPlatform.host.canvasFor(song) ?: canvas
+        } else {
+            PlayerPlatform.host.canvasForSource(song, source)
+        }
     }
 
-    return canvas?.takeIf { canvasAllowedNow && (!disableSpotifyCanvas || it.source != CanvasSource.SPOTIFY) }
+    return canvas?.takeIf {
+        canvasAllowedNow &&
+            artworkMode != TrackArtworkMode.SQUARE &&
+            (artworkMode == TrackArtworkMode.GLOBAL || it.source == artworkMode.canvasSource()) &&
+            (!disableSpotifyCanvas || it.source != CanvasSource.SPOTIFY)
+    }
+}
+
+private fun TrackArtworkMode.canvasSource(): CanvasSource? = when (this) {
+    TrackArtworkMode.GLOBAL, TrackArtworkMode.SQUARE -> null
+    TrackArtworkMode.APPLE -> CanvasSource.APPLE
+    TrackArtworkMode.SPOTIFY -> CanvasSource.SPOTIFY
 }
 
 /**

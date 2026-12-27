@@ -110,6 +110,43 @@ object CanvasRepository {
         }
     }
 
+    /** Looks up one requested provider without changing the global first-hit order. */
+    suspend fun canvasForSource(song: Song, source: CanvasSource): CanvasArtwork? {
+        if (source == CanvasSource.OTHER ||
+            (source == CanvasSource.SPOTIFY && AppSettings.disableSpotifyCanvas.value)
+        ) return null
+        cached(song)?.takeIf { it.source == source }?.let { return it }
+        if (song.videoId.isBlank() && (song.localUri != null || song.localPath != null)) return null
+
+        val title = song.title.cleaned()
+        val artist = song.artist.cleaned()
+        if (title.isBlank() || artist.isBlank()) return null
+        val album = song.albumName
+        val key = cacheKey(
+            "song|${song.videoId}|source=$source",
+            AppSettings.effectivePrioritizeSpotifyCanvas.value,
+            AppSettings.disableSpotifyCanvas.value,
+        )
+        return resolve(key, album != null) {
+            firstHit({
+                when (source) {
+                    CanvasSource.APPLE -> AppleMusicCanvas.search(title, artist, album)
+                    CanvasSource.SPOTIFY -> SpotifyCanvas.search(title, artist, album)
+                    CanvasSource.OTHER -> null
+                }
+            }) { it.matches(title, artist, album) }
+        }
+    }
+
+    suspend fun availableSourcesFor(song: Song): Set<CanvasSource> = coroutineScope {
+        val apple = async { canvasForSource(song, CanvasSource.APPLE) }
+        val spotify = async { canvasForSource(song, CanvasSource.SPOTIFY) }
+        buildSet {
+            if (apple.await() != null) add(CanvasSource.APPLE)
+            if (spotify.await() != null) add(CanvasSource.SPOTIFY)
+        }
+    }
+
     /**
      * The animated covers the lyrics share can offer for [song], by source.
      *
@@ -164,6 +201,19 @@ object CanvasRepository {
         )
         return synchronized(cache) { cache[key]?.artwork }
             ?.takeUnless { AppSettings.disableSpotifyCanvas.value && it.source == CanvasSource.SPOTIFY }
+    }
+
+    fun cached(song: Song, source: CanvasSource): CanvasArtwork? {
+        if (source == CanvasSource.OTHER ||
+            (source == CanvasSource.SPOTIFY && AppSettings.disableSpotifyCanvas.value)
+        ) return null
+        cached(song)?.takeIf { it.source == source }?.let { return it }
+        val key = cacheKey(
+            "song|${song.videoId}|source=$source",
+            AppSettings.effectivePrioritizeSpotifyCanvas.value,
+            AppSettings.disableSpotifyCanvas.value,
+        )
+        return synchronized(cache) { cache[key]?.artwork }
     }
 
     /**

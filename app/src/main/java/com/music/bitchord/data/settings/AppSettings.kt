@@ -15,6 +15,7 @@ import com.music.bitchord.auth.AuthStore
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.scrobbling.ScrobbleRetry
 import com.music.bitchord.data.canvas.SpotifyToken
+import com.music.bitchord.data.canvas.TrackArtworkMode
 import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.proxy.ProxyConfig
 import com.music.bitchord.data.proxy.ProxyProtocol
@@ -675,6 +676,8 @@ object AppSettings {
     val animatedCanvas = MutableStateFlow(true)
     /** Uses a provider's 3:4 motion-art rendition without changing the still cover's shape. */
     val portraitAnimatedCanvas = MutableStateFlow(true)
+    /** Track-specific artwork choices; absent entries follow the app-wide settings. */
+    val trackArtworkModes = MutableStateFlow<Map<String, TrackArtworkMode>>(emptyMap())
     val disableArtistVideo = MutableStateFlow(false)
 
     /**
@@ -1336,6 +1339,16 @@ object AppSettings {
         }
         animatedCanvas.value = prefs.getBoolean(KEY_ANIMATED_CANVAS, true)
         portraitAnimatedCanvas.value = prefs.getBoolean(KEY_PORTRAIT_ANIMATED_CANVAS, true)
+        trackArtworkModes.value = prefs.all.mapNotNull { (key, value) ->
+            val videoId = key.takeIf { it.startsWith(KEY_TRACK_ARTWORK_MODE_PREFIX) }
+                ?.removePrefix(KEY_TRACK_ARTWORK_MODE_PREFIX)
+                ?.takeIf { it.isNotBlank() }
+                ?: return@mapNotNull null
+            val mode = (value as? String)?.let { runCatching { TrackArtworkMode.valueOf(it) }.getOrNull() }
+                ?.takeUnless { it == TrackArtworkMode.GLOBAL }
+                ?: return@mapNotNull null
+            videoId to mode
+        }.toMap()
         disableArtistVideo.value = prefs.getBoolean(KEY_DISABLE_ARTIST_VIDEO, false)
         canvasOverCellular.value = prefs.getBoolean(KEY_CANVAS_OVER_CELLULAR, false)
         disableSpotifyCanvas.value = prefs.getBoolean(KEY_DISABLE_SPOTIFY_CANVAS, false)
@@ -2081,6 +2094,17 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_PORTRAIT_ANIMATED_CANVAS, value).apply()
     }
 
+    fun setTrackArtworkMode(videoId: String, mode: TrackArtworkMode) {
+        if (videoId.isBlank()) return
+        trackArtworkModes.value = trackArtworkModes.value.toMutableMap().apply {
+            if (mode == TrackArtworkMode.GLOBAL) remove(videoId) else put(videoId, mode)
+        }
+        prefs.edit().apply {
+            val key = KEY_TRACK_ARTWORK_MODE_PREFIX + videoId
+            if (mode == TrackArtworkMode.GLOBAL) remove(key) else putString(key, mode.name)
+        }.apply()
+    }
+
     fun setDisableArtistVideo(value: Boolean) {
         disableArtistVideo.value = value
         prefs.edit().putBoolean(KEY_DISABLE_ARTIST_VIDEO, value).apply()
@@ -2821,6 +2845,7 @@ object AppSettings {
     private const val KEY_LYRICS_DISPLAY_MODE = "lyrics_display_mode"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"
     private const val KEY_PORTRAIT_ANIMATED_CANVAS = "portrait_animated_canvas"
+    private const val KEY_TRACK_ARTWORK_MODE_PREFIX = "track_artwork_mode."
     private const val KEY_DISABLE_ARTIST_VIDEO = "disable_artist_video"
     private const val KEY_CANVAS_OVER_CELLULAR = "canvas_over_cellular"
     private const val KEY_DISABLE_SPOTIFY_CANVAS = "disable_spotify_canvas"

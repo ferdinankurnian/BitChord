@@ -866,6 +866,11 @@
 
     <string name="convert_to_audio">Konversi ke audio</string>
     <string name="convert_to_video">Ubah ke video</string>
+    <string name="track_artwork_mode">Mode artwork</string>
+    <string name="track_artwork_global">Pengaturan global</string>
+    <string name="track_artwork_square">Artwork kotak</string>
+    <string name="track_artwork_apple">Artwork animasi Apple</string>
+    <string name="track_artwork_spotify">Spotify Canvas</string>
 
     <string name="converting_to_audio">Mengonversi ke audio…</string>
 

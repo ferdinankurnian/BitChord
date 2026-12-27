@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.canvas.CanvasRepository
+import com.music.bitchord.data.canvas.CanvasSource
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.lyrics.LyricsTranslation
@@ -79,6 +80,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     override val settings: PlayerSettingsSource = object : PlayerSettingsSource {
         override val animatedCanvas get() = AppSettings.animatedCanvas
         override val portraitAnimatedCanvas get() = AppSettings.portraitAnimatedCanvas
+        override val trackArtworkModes get() = AppSettings.trackArtworkModes
         override val disableArtistVideo get() = AppSettings.disableArtistVideo
         override val audioQualityCellular get() = AppSettings.audioQualityCellular
         override val audioQualityWifi get() = AppSettings.audioQualityWifi
@@ -147,7 +149,13 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
     override fun cachedCanvas(song: Song): CanvasArtwork? = CanvasRepository.cached(song)
 
+    override fun cachedCanvas(song: Song, source: CanvasSource): CanvasArtwork? =
+        CanvasRepository.cached(song, source)
+
     override suspend fun canvasFor(song: Song): CanvasArtwork? = CanvasRepository.canvasFor(song)
+
+    override suspend fun canvasForSource(song: Song, source: CanvasSource): CanvasArtwork? =
+        CanvasRepository.canvasForSource(song, source)
 
     override suspend fun bestPartMs(song: Song): Long? =
         com.music.bitchord.ui.replay.year.BestParts.startFor(app, song)

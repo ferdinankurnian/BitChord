@@ -202,6 +202,11 @@
     <string name="download_wifi_only">Download over Wi-Fi only</string>
     <string name="convert_to_audio">Convert to audio</string>
     <string name="convert_to_video">Convert to video</string>
+    <string name="track_artwork_mode">Artwork mode</string>
+    <string name="track_artwork_global">Global settings</string>
+    <string name="track_artwork_square">Square artwork</string>
+    <string name="track_artwork_apple">Apple animated artwork</string>
+    <string name="track_artwork_spotify">Spotify Canvas</string>
     <string name="converting_to_audio">Converting to audio…</string>
     <string name="revert_to_original">Revert to original</string>
     <string name="upgrade_quality">Upgrade quality</string>

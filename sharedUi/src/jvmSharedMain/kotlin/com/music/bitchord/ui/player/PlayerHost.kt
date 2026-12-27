@@ -6,6 +6,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.IntSize
 import com.music.bitchord.data.canvas.CanvasArtwork
+import com.music.bitchord.data.canvas.CanvasSource
+import com.music.bitchord.data.canvas.TrackArtworkMode
 import com.music.bitchord.data.listentogether.PartyMember
 import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.lyrics.LyricsSource
@@ -55,9 +57,13 @@ interface PlayerHost {
 
     /** A Canvas already settled for [song], without a lookup. */
     fun cachedCanvas(song: Song): CanvasArtwork?
+    fun cachedCanvas(song: Song, source: CanvasSource): CanvasArtwork? =
+        cachedCanvas(song)?.takeIf { it.source == source }
 
     /** Looks a Canvas up for [song]; null is the normal answer. */
     suspend fun canvasFor(song: Song): CanvasArtwork?
+    suspend fun canvasForSource(song: Song, source: CanvasSource): CanvasArtwork? =
+        canvasFor(song)?.takeIf { it.source == source }
 
     /**
      * Where [song]'s best part starts, in ms: the stretch listeners replay most,
@@ -293,6 +299,8 @@ internal fun LyricsDisplayMode.toggled(requested: LyricsDisplayMode): LyricsDisp
 interface PlayerSettingsSource {
     val animatedCanvas: StateFlow<Boolean>
     val portraitAnimatedCanvas: StateFlow<Boolean>
+    /** Overrides the global animated-cover source for selected tracks. */
+    val trackArtworkModes: StateFlow<Map<String, TrackArtworkMode>>
     val disableArtistVideo: StateFlow<Boolean>
     val audioQualityCellular: StateFlow<AudioQuality>
     val audioQualityWifi: StateFlow<AudioQuality>

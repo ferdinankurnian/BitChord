@@ -136,6 +136,10 @@ import com.music.bitchord.auth.SpotifyLoginScreen
 import com.music.bitchord.auth.WebSessionMode
 import com.music.bitchord.auth.YtMusicLoginScreen
 import com.music.bitchord.data.AppUpdateChecker
+import com.music.bitchord.data.canvas.CanvasRepository
+import com.music.bitchord.data.canvas.CanvasSource
+import com.music.bitchord.data.canvas.TrackArtworkMode
+import com.music.bitchord.data.canvas.nextTrackArtworkMode
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.listentogether.JamInviteLink
 import com.music.bitchord.data.listentogether.ListenTogether
@@ -4637,6 +4641,28 @@ private fun BitChordApp(
                     albumName = heldSong.albumName ?: extra.albumName,
                 )
             } ?: heldSong
+            val trackArtworkModes by AppSettings.trackArtworkModes.collectAsStateWithLifecycle()
+            val meteredConnection by AppSettings.meteredConnection.collectAsStateWithLifecycle()
+            val canvasOverCellular by AppSettings.canvasOverCellular.collectAsStateWithLifecycle()
+            val trackArtworkMode = trackArtworkModes[song.videoId] ?: TrackArtworkMode.GLOBAL
+            val availableTrackArtworkSources by produceState<Set<CanvasSource>?>(
+                null,
+                fromPlayer,
+                fromQueue,
+                song.videoId,
+                song.albumName,
+                meteredConnection,
+                canvasOverCellular,
+            ) {
+                value = if (
+                    fromPlayer && !fromQueue && song.videoId.isNotBlank() &&
+                    (meteredConnection != true || canvasOverCellular)
+                ) {
+                    CanvasRepository.availableSourcesFor(song)
+                } else {
+                    emptySet()
+                }
+            }
             val share: () -> Unit = {
                 val sendIntent = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
@@ -4961,6 +4987,22 @@ private fun BitChordApp(
                 upgradeQualityInProgress = fromPlayer && song.videoId in qualityUpgradesInFlight,
                 onToggleAudioVersion = onToggleVersion,
                 isAudioVersion = menuIsAudioVersion,
+                trackArtworkMode = trackArtworkMode,
+                trackArtworkSourcesReady = availableTrackArtworkSources != null,
+                onCycleTrackArtworkMode = if (
+                    fromPlayer && !fromQueue && song.videoId.isNotBlank()
+                ) {
+                    {
+                        availableTrackArtworkSources?.let { availableSources ->
+                            AppSettings.setTrackArtworkMode(
+                                song.videoId,
+                                nextTrackArtworkMode(trackArtworkMode, availableSources),
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
                 audioVersionMissing = song.videoId in missingVersions,
                 // Hidden outright when there's no real YouTube id behind
                 // this row to build a link from — SongActionsMenu already
