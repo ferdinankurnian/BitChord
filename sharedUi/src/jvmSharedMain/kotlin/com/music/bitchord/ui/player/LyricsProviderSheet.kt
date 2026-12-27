@@ -16,9 +16,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,17 +35,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.music.bitchord.sharedui.resources.*
 import com.music.bitchord.data.lyrics.LyricsSource
+import com.music.bitchord.sharedui.resources.*
 import com.music.bitchord.ui.LyricsProviderState
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import dev.chrisbanes.haze.HazeState
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Manual provider chooser for the lyrics half-player.
@@ -58,6 +62,10 @@ internal fun LyricsProviderSheet(
     states: Map<LyricsSource, LyricsProviderState>,
     onSelect: (LyricsSource) -> Unit,
     onDismiss: () -> Unit,
+    savedSource: LyricsSource? = null,
+    savingSource: LyricsSource? = null,
+    saveErrorSource: LyricsSource? = null,
+    onSave: (LyricsSource) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val savedOrder by PlayerSettings.lyricsSourceOrder.collectAsStateWithLifecycle()
@@ -82,6 +90,11 @@ internal fun LyricsProviderSheet(
                     source = source,
                     state = states[source] ?: LyricsProviderState.NOT_FETCHED,
                     current = source == currentSource,
+                    saved = source == savedSource,
+                    saving = source == savingSource,
+                    saveInProgress = savingSource != null,
+                    saveFailed = source == saveErrorSource,
+                    onSave = { onSave(source) },
                     onClick = {
                         val wasFound = states[source] == LyricsProviderState.FOUND
                         requestedSource = source
@@ -99,13 +112,22 @@ private fun LyricsProviderRow(
     source: LyricsSource,
     state: LyricsProviderState,
     current: Boolean,
+    saved: Boolean,
+    saving: Boolean,
+    saveInProgress: Boolean,
+    saveFailed: Boolean,
+    onSave: () -> Unit,
     onClick: () -> Unit,
 ) {
     val haptics = rememberHaptics()
+    var menuExpanded by remember(source) { mutableStateOf(false) }
     // A running automatic request can still be selected: it is marked as the
     // requested source and applied when that same in-flight call completes.
     val enabled = !current && state != LyricsProviderState.NOT_FOUND
     val status = when {
+        saving -> stringResource(Res.string.saving_lyrics)
+        saveFailed -> stringResource(Res.string.lyrics_save_failed)
+        saved -> stringResource(Res.string.lyrics_saved_for_song)
         current -> stringResource(Res.string.lyrics_provider_current)
         state == LyricsProviderState.FOUND -> stringResource(Res.string.lyrics_provider_found)
         state == LyricsProviderState.NOT_FOUND -> stringResource(Res.string.lyrics_provider_not_found)
@@ -180,6 +202,34 @@ private fun LyricsProviderRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        if (state == LyricsProviderState.FOUND) {
+            Box {
+                IconButton(
+                    onClick = { menuExpanded = true },
+                    enabled = !saveInProgress,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = stringResource(Res.string.more),
+                        tint = Color.White.copy(alpha = 0.72f),
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.save_lyrics_for_song)) },
+                        enabled = !saved && !saveInProgress,
+                        onClick = {
+                            menuExpanded = false
+                            haptics.play(Haptic.Select)
+                            onSave()
+                        },
+                    )
+                }
+            }
         }
     }
 }

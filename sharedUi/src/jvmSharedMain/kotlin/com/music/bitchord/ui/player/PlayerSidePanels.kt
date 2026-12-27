@@ -51,6 +51,10 @@ fun LyricsSidePanel(
     lyricsUnavailable: Boolean,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    savedLyricsSource: LyricsSource? = null,
+    savingLyricsSource: LyricsSource? = null,
+    lyricsSaveErrorSource: LyricsSource? = null,
+    onSaveLyricsForTrack: (LyricsSource) -> Unit = {},
 ) {
     val haptics = rememberHaptics()
     val lyricsOffsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
@@ -125,6 +129,10 @@ fun LyricsSidePanel(
                 currentSource = lyricsSource,
                 states = lyricsProviderStates,
                 onSelect = onSelectLyricsProvider,
+                savedSource = savedLyricsSource,
+                savingSource = savingLyricsSource,
+                saveErrorSource = lyricsSaveErrorSource,
+                onSave = onSaveLyricsForTrack,
                 onDismiss = { showLyricsProviders = false },
             )
         }

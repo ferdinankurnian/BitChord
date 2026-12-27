@@ -986,6 +986,10 @@ fun NowPlayingScreen(
      */
     onLiveCanvasChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
+    savedLyricsSource: LyricsSource? = null,
+    savingLyricsSource: LyricsSource? = null,
+    lyricsSaveErrorSource: LyricsSource? = null,
+    onSaveLyricsForTrack: (LyricsSource) -> Unit = {},
 ) {
     val density = LocalDensity.current
     val haptics = rememberHaptics()
@@ -1989,6 +1993,10 @@ fun NowPlayingScreen(
                 currentSource = lyricsSource,
                 states = lyricsProviderStates,
                 onSelect = onSelectLyricsProvider,
+                savedSource = savedLyricsSource,
+                savingSource = savingLyricsSource,
+                saveErrorSource = lyricsSaveErrorSource,
+                onSave = onSaveLyricsForTrack,
                 onDismiss = { showLyricsProviders = false },
             )
         }
