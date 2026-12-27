@@ -25,6 +25,7 @@ import com.music.bitchord.playback.AutoMixVisualFeed
 import com.music.bitchord.playback.EqLayout
 import com.music.bitchord.playback.EqualizerPreset
 import com.music.bitchord.ui.player.AutoMixArtworkPreferences
+import com.music.bitchord.ui.player.LyricsDisplayMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
@@ -199,6 +200,9 @@ enum class SongSort {
  * same flows and applies changes to the live ExoPlayer instance immediately —
  * no restart, no rebinding.
  */
+internal fun lyricsDisplayModeFromPreference(value: String?): LyricsDisplayMode =
+    LyricsDisplayMode.entries.firstOrNull { it.name == value } ?: LyricsDisplayMode.Original
+
 object AppSettings {
 
     private lateinit var prefs: SharedPreferences
@@ -655,6 +659,9 @@ object AppSettings {
      * happened to be reading the day the setting was written.
      */
     val translationLanguage = MutableStateFlow("")
+
+    /** The lyrics presentation mode to carry across tracks and app launches. */
+    val lyricsDisplayMode = MutableStateFlow(LyricsDisplayMode.Original)
 
     /**
      * Plays a looping video behind the cover art on the player when one is
@@ -1318,6 +1325,9 @@ object AppSettings {
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
             .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
         translationLanguage.value = prefs.getString(KEY_TRANSLATION_LANGUAGE, "").orEmpty()
+        lyricsDisplayMode.value = lyricsDisplayModeFromPreference(
+            prefs.getString(KEY_LYRICS_DISPLAY_MODE, null),
+        )
         if (highPerformanceMode.value) {
             reduceAnimation.value = false
             reduceDynamicBlur.value = false
@@ -1956,6 +1966,12 @@ object AppSettings {
     fun setTranslationLanguage(value: String) {
         translationLanguage.value = value
         prefs.edit().putString(KEY_TRANSLATION_LANGUAGE, value).apply()
+    }
+
+    fun setLyricsDisplayMode(value: LyricsDisplayMode) {
+        if (lyricsDisplayMode.value == value) return
+        lyricsDisplayMode.value = value
+        prefs.edit().putString(KEY_LYRICS_DISPLAY_MODE, value.name).apply()
     }
 
     fun setSyncedLyrics(value: Boolean) {
@@ -2794,6 +2810,7 @@ object AppSettings {
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
+    private const val KEY_LYRICS_DISPLAY_MODE = "lyrics_display_mode"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"
     private const val KEY_DISABLE_ARTIST_VIDEO = "disable_artist_video"
     private const val KEY_CANVAS_OVER_CELLULAR = "canvas_over_cellular"

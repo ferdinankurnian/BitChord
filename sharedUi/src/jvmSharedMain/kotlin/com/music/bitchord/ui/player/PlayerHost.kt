@@ -284,6 +284,11 @@ object PlayerPlatform {
     }
 }
 
+enum class LyricsDisplayMode { Original, Romanized, Translated }
+
+internal fun LyricsDisplayMode.toggled(requested: LyricsDisplayMode): LyricsDisplayMode =
+    if (this == requested) LyricsDisplayMode.Original else requested
+
 /** The settings the player reads, named and typed as the phone's AppSettings has them. */
 interface PlayerSettingsSource {
     val animatedCanvas: StateFlow<Boolean>
@@ -349,6 +354,7 @@ interface PlayerSettingsSource {
     val spotifyCanvasAutoHide: StateFlow<Boolean>
     val syncedLyrics: StateFlow<Boolean>
     val translationLanguage: StateFlow<String>
+    val lyricsDisplayMode: StateFlow<LyricsDisplayMode>
     val versionAlignmentInProgress: StateFlow<Boolean>
 
     /** Karaoke turned on in Settings (beta): the lyrics view offers it only then. */
@@ -363,6 +369,7 @@ interface PlayerSettingsSource {
 
     fun setLastPlayerScreen(value: LastPlayerScreen)
     fun setLyricsOffsetMs(value: Int)
+    fun setLyricsDisplayMode(value: LyricsDisplayMode)
     fun setKaraokeEnabled(on: Boolean)
     fun setKaraokeLevel(stem: KaraokeStem, value: Float)
     /** Whether the mix popup is up, so the host lays out [smartMixPreview] for it. */
