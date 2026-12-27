@@ -30,6 +30,20 @@ object WebDavConfig {
         }
     }
 
+    /**
+     * When this build's network policy blocks cleartext, reject `http://`
+     * explicitly with an actionable message instead of letting every request
+     * fail as an unexplained connection error. See [cleartextPermitted] for
+     * where `cleartextAllowed` comes from.
+     */
+    fun cleartextRefusal(url: String, cleartextAllowed: Boolean): String? {
+        val normalized = normalizeUrl(url)
+        if (!cleartextAllowed && normalized.startsWith("http://", ignoreCase = true)) {
+            return "WebDAV requires an HTTPS address; plain HTTP only works for a server on your local network (like 192.168.x.x)"
+        }
+        return null
+    }
+
     fun isConfigured(url: String): Boolean {
         val normalized = normalizeUrl(url)
         if (!normalized.startsWith("http://", ignoreCase = true) &&
@@ -90,26 +104,6 @@ object WebDavConfig {
     }
 }
 
-/**
- * In-memory credentials for [com.music.bitchord.data.Http]'s interceptor.
- *
- * Held outside SharedPreferences so the network layer never touches prefs:
- * [com.music.bitchord.data.settings.AppSettings] publishes here on init and
- * on every WebDAV edit.
- */
-object WebDavAuth {
-    @Volatile var host: String? = null
-    @Volatile var authHeader: String? = null
-
-    fun update(url: String, username: String, password: String) {
-        host = WebDavConfig.hostOf(url)
-        authHeader = WebDavConfig.basicAuthHeader(username, password)
-    }
-
-    fun shouldAuthorize(requestHost: String): Boolean {
-        val expected = host ?: return false
-        val header = authHeader ?: return false
-        if (header.isBlank()) return false
-        return requestHost.equals(expected, ignoreCase = true)
-    }
-}
+/** Publishes the saved server's credentials to the shared HTTP client. */
+fun WebDavAuth.update(url: String, username: String, password: String) =
+    update(WebDavConfig.hostOf(url), WebDavConfig.basicAuthHeader(username, password))

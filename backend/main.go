@@ -23,6 +23,7 @@ import (
 	"github.com/KabirSinghBhatia/BitChord/backend/config"
 	"github.com/KabirSinghBhatia/BitChord/backend/hub"
 	"github.com/KabirSinghBhatia/BitChord/backend/party"
+	"github.com/KabirSinghBhatia/BitChord/backend/presence"
 	"github.com/KabirSinghBhatia/BitChord/backend/protocol"
 )
 
@@ -30,7 +31,15 @@ var (
 	store    = party.NewPartyStore()
 	hubInst  = hub.NewHub()
 	createLimiter = newIPRateLimiter(time.Minute, config.CreateRatePerMinute, config.RateLimitMaxEntries)
+	presenceTracker = presence.NewTracker(
+		time.Duration(config.PresenceIntervalSec+config.PresenceGraceSec)*time.Second,
+		config.PresenceMaxEntries,
+	)
+	presenceLimiter = newIPRateLimiter(time.Minute, config.PresencePingsPerMinute, config.PresenceRateLimitMaxIPs)
 	upgrader = websocket.Upgrader{
+		// Answered only to a browser that offered it with its token (see
+		// parseSocketToken); a native client offers no subprotocol and gets none.
+		Subprotocols: []string{socketProtocol},
 		CheckOrigin: func(r *http.Request) bool {
 			origin := r.Header.Get("Origin")
 			return origin == "" || config.IsAllowedOrigin(origin)
@@ -40,6 +49,7 @@ var (
 
 func main() {
 	go startHeartbeatTicker()
+	go startPresenceSweeper()
 
 	mux := http.NewServeMux()
 
@@ -52,6 +62,11 @@ func main() {
 	mux.HandleFunc("GET /api/parties/{code}", handleGetParty)
 	mux.HandleFunc("GET /api/parties/{code}/preview", handlePreviewParty)
 	mux.HandleFunc("POST /api/parties/{code}/leave", handleLeaveParty)
+
+	// Open-app counter
+	mux.HandleFunc("POST /api/presence", handlePresence)
+	mux.HandleFunc("GET /api/stats/live", handleLiveStats)
+	mux.HandleFunc("GET /api/stats/live/badge.svg", handleLiveBadge)
 
 	// Web invite endpoint
 	mux.HandleFunc("GET /invite/{code}", handleInviteLanding)
@@ -103,6 +118,7 @@ type ipRateLimiter struct {
 	limit   int
 	maxKeys int
 	entries map[string]ipRateEntry
+	swept   time.Time
 }
 
 type ipRateEntry struct {
@@ -121,10 +137,15 @@ func (l *ipRateLimiter) Allow(ip string) bool {
 	now := time.Now()
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	for key, entry := range l.entries {
-		if now.Sub(entry.started) >= l.window {
-			delete(l.entries, key)
+	// Expired entries are also reset on lookup below, so a full sweep only needs
+	// to run about once a second, or when the table is full and needs the room.
+	if now.Sub(l.swept) >= time.Second || (l.maxKeys > 0 && len(l.entries) >= l.maxKeys) {
+		for key, entry := range l.entries {
+			if now.Sub(entry.started) >= l.window {
+				delete(l.entries, key)
+			}
 		}
+		l.swept = now
 	}
 	entry := l.entries[ip]
 	if entry.started.IsZero() || now.Sub(entry.started) >= l.window {
@@ -144,7 +165,7 @@ func (l *ipRateLimiter) Allow(ip string) bool {
 
 func clientIP(r *http.Request) string {
 	if config.TrustProxy {
-		if forwarded := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-For"), ",")[0]); forwarded != "" {
+		if forwarded := forwardedClientIP(r.Header.Get("X-Forwarded-For")); forwarded != "" {
 			return forwarded
 		}
 	}
@@ -153,6 +174,36 @@ func clientIP(r *http.Request) string {
 		return host
 	}
 	return r.RemoteAddr
+}
+
+// forwardedClientIP returns the address our own proxy says the request came
+// from, or "" when the header cannot be trusted.
+//
+// The list is append-only as a request passes through proxies, so the *last*
+// entry is the one written by the proxy directly in front of us, and every
+// entry before it was supplied by the client and may be anything at all. The
+// first entry is what an attacker writes to look like somebody else, and
+// trusting it made the per-IP limits evadeable by setting a header.
+//
+// The nearest entry has to parse as an address. If it does not, the header is
+// malformed and the caller falls back to the socket address rather than
+// guessing which of several unverified values was meant.
+func forwardedClientIP(header string) string {
+	parts := strings.Split(header, ",")
+	for i := len(parts) - 1; i >= 0; i-- {
+		candidate := strings.TrimSpace(parts[i])
+		if candidate == "" {
+			continue
+		}
+		if host, _, err := net.SplitHostPort(candidate); err == nil {
+			candidate = host
+		}
+		if net.ParseIP(candidate) != nil {
+			return candidate
+		}
+		return ""
+	}
+	return ""
 }
 
 func decodeJSONBody(w http.ResponseWriter, r *http.Request, dst interface{}) bool {
@@ -197,6 +248,30 @@ func parseBearerToken(r *http.Request) string {
 	return ""
 }
 
+// Browsers cannot set headers on a WebSocket handshake, so the web player
+// offers its token as a subprotocol instead: "bitchord.v1, bitchord.token.<hex>".
+// It still stays out of the URL, and so out of access logs, which is the reason
+// the header was chosen; the server answers with "bitchord.v1" alone and never
+// echoes the token.
+const (
+	socketProtocol    = "bitchord.v1"
+	socketTokenPrefix = "bitchord.token."
+)
+
+// parseSocketToken reads the party token from the Authorization header (the
+// apps) or from an offered subprotocol (browsers).
+func parseSocketToken(r *http.Request) string {
+	if token := parseBearerToken(r); token != "" {
+		return token
+	}
+	for _, protocol := range websocket.Subprotocols(r) {
+		if strings.HasPrefix(protocol, socketTokenPrefix) {
+			return strings.TrimPrefix(protocol, socketTokenPrefix)
+		}
+	}
+	return ""
+}
+
 // REST Handlers
 
 func handleRoot(w http.ResponseWriter, r *http.Request) {
@@ -223,6 +298,79 @@ func handleTime(w http.ResponseWriter, r *http.Request) {
 	jsonResponse(w, http.StatusOK, map[string]interface{}{
 		"serverMs": clock.NowMs(),
 	})
+}
+
+// handlePresence takes the open apps' heartbeat:
+// {"id": "<install uuid>", "platform": "android"|"pc"|"browser", "open": true|false}.
+func handlePresence(w http.ResponseWriter, r *http.Request) {
+	if !presenceLimiter.Allow(clientIP(r)) {
+		jsonError(w, http.StatusTooManyRequests, "rate_limited", "Too many presence pings from this address.")
+		return
+	}
+	var body struct {
+		ID       string `json:"id"`
+		Platform string `json:"platform"`
+		Open     *bool  `json:"open"`
+	}
+	if !decodeJSONBody(w, r, &body) {
+		return
+	}
+	id, ok := presence.ParseID(body.ID)
+	if !ok {
+		jsonError(w, http.StatusUnprocessableEntity, "invalid_id", "id must be a UUID.")
+		return
+	}
+	platform, ok := presence.ParsePlatform(body.Platform)
+	if !ok {
+		jsonError(w, http.StatusUnprocessableEntity, "invalid_platform", "platform must be android, pc or browser.")
+		return
+	}
+	if body.Open == nil {
+		jsonError(w, http.StatusUnprocessableEntity, "invalid_open", "open must be true or false.")
+		return
+	}
+	// The native apps send no Origin; only the web player does, and only from a
+	// named origin. Refusing every other browser stops any web page from making
+	// its visitors post made-up installs from their addresses.
+	origin := r.Header.Get("Origin")
+	if (platform == presence.Browser) != (origin != "") || (origin != "" && !config.IsAllowedOrigin(origin)) {
+		jsonError(w, http.StatusForbidden, "origin_not_allowed", "Presence is only accepted from the apps and the web player.")
+		return
+	}
+	if *body.Open {
+		presenceTracker.Ping(id, platform, clock.NowMs())
+	} else {
+		presenceTracker.Close(id)
+	}
+	jsonResponse(w, http.StatusOK, map[string]int{"intervalSec": config.PresenceIntervalSec})
+}
+
+// handleLiveStats is public on purpose: anyone, including a README badge or
+// another site's script, may read how many apps are open.
+func handleLiveStats(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Cache-Control", "public, max-age=15")
+	jsonResponse(w, http.StatusOK, presenceTracker.Counts())
+}
+
+// handleLiveBadge draws the README's "listening now" badge itself. Going
+// through shields.io meant its 2-5 minute cache stacked on GitHub's camo
+// proxy, so the README trailed the real count by minutes. no-cache here is
+// what camo honours, so every README view gets the current number.
+//
+// The geometry copies shields' for-the-badge render byte for byte: a fixed
+// 124.25px label, bold Verdana digits at 8.25px each, 12px padding a side.
+func handleLiveBadge(w http.ResponseWriter, r *http.Request) {
+	value := fmt.Sprint(presenceTracker.Counts().Online)
+	valueWidth := 8.25*float64(len(value)) + 24
+	width := 124.25 + valueWidth
+	svg := fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" width="%g" height="28" role="img" aria-label="LISTENING NOW: %s"><title>LISTENING NOW: %s</title><g shape-rendering="crispEdges"><rect width="124.25" height="28" fill="#0d1117"/><rect x="124.25" width="%g" height="28" fill="#fb4f67"/></g><g fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" text-rendering="geometricPrecision" font-size="100"><text transform="scale(.1)" x="621.25" y="175" textLength="1002.5">LISTENING NOW</text><text transform="scale(.1)" x="%g" y="175" textLength="%g" font-weight="bold">%s</text></g></svg>`,
+		width, value, value, valueWidth, (124.25+valueWidth/2)*10, 82.5*float64(len(value)), value)
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Content-Type", "image/svg+xml;charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate, max-age=0")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(svg))
 }
 
 func handleCreateParty(w http.ResponseWriter, r *http.Request) {
@@ -257,7 +405,9 @@ func handleCreateParty(w http.ResponseWriter, r *http.Request) {
 	}
 
 	p.Lock()
-	m, err := p.Join(req.UserId, req.DeviceId, req.DisplayName, req.AvatarUrl)
+	// A brand-new party has no member for this device yet, so there is nothing
+	// to authenticate against; the token is issued by this call.
+	m, err := p.Join(req.UserId, req.DeviceId, req.DisplayName, req.AvatarUrl, "")
 	if err != nil {
 		p.Unlock()
 		store.Drop(p.Code)
@@ -304,7 +454,10 @@ func handleJoinParty(w http.ResponseWriter, r *http.Request) {
 	}
 
 	p.Lock()
-	m, err := p.Join(req.UserId, req.DeviceId, req.DisplayName, req.AvatarUrl)
+	// The credential travels in the Authorization header rather than the body: it
+	// is the token this membership was issued, and a device id alone no longer
+	// reclaims it.
+	m, err := p.Join(req.UserId, req.DeviceId, req.DisplayName, req.AvatarUrl, parseBearerToken(r))
 	if err != nil {
 		p.Unlock()
 		if pe, ok := err.(*party.PartyError); ok {
@@ -463,6 +616,7 @@ func handleLeaveParty(w http.ResponseWriter, r *http.Request) {
 		"type":   protocol.FrameBye,
 		"reason": "left",
 	})
+	hubInst.CloseMember(p.Code, memberId)
 	hubInst.Broadcast(p.Code, membersFrame, memberId)
 
 	jsonResponse(w, http.StatusOK, map[string]bool{"ok": true})
@@ -633,7 +787,7 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
             <a id="joinBtn" href="{{.IntentURI}}" class="btn">Join Party in BitChord</a>
             <p class="footer-note">
                 Didn’t open automatically? Tap the button above.<br>
-                Don't have BitChord yet? <a href="https://github.com/kushagrasinghx/BitChord/releases" target="_blank" rel="noopener">Download it here</a>.
+                Don't have BitChord yet? <a href="https://github.com/TeamBitChord/BitChord/releases" target="_blank" rel="noopener">Download it here</a>.
             </p>
             <script>
                 var intentUri = {{.IntentURI}};
@@ -667,6 +821,9 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
 </html>`))
 
 func requestOrigin(r *http.Request) string {
+	if config.PublicOrigin != "" {
+		return config.PublicOrigin
+	}
 	proto := "http"
 	if r.TLS != nil {
 		proto = "https"
@@ -738,7 +895,7 @@ func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
 
 func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	code := r.PathValue("code")
-	token := parseBearerToken(r)
+	token := parseSocketToken(r)
 	if token == "" {
 		http.Error(w, "missing token", http.StatusUnauthorized)
 		return
@@ -818,6 +975,12 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 
 	p.Lock()
 	defer p.Unlock()
+	// The socket was authenticated once, at the handshake. A member who has
+	// since left or been removed no longer speaks for the party, and a removed
+	// host would otherwise keep its host powers after a new host was chosen.
+	if p.Members[member.MemberId] != member {
+		return
+	}
 	if !p.SpendFrameBudget(member) {
 		_ = sc.WriteJSON(map[string]interface{}{
 			"type": protocol.FrameError, "error": "rate_limited", "message": "Too many messages at once.",
@@ -1146,43 +1309,102 @@ func membersFrame(p *party.Party) map[string]interface{} {
 
 // Background Heartbeat Ticker
 
+// startPresenceSweeper refreshes the live counts. A pass over 10k installs is
+// well under a millisecond, and stats reads never wait on it.
+func startPresenceSweeper() {
+	ticker := time.NewTicker(15 * time.Second)
+	defer ticker.Stop()
+	for range ticker.C {
+		presenceTracker.Sweep(clock.NowMs())
+	}
+}
+
 func startHeartbeatTicker() {
 	interval := time.Duration(config.StateHeartbeatMs) * time.Millisecond
 	if interval < 1*time.Second {
 		interval = 1 * time.Second
 	}
+	runHeartbeatPasses(interval, 0, heartbeatPass)
+}
+
+// runHeartbeatPasses drives [pass] from a ticker. Passes are strictly
+// sequential: one that is waiting on a stalled socket still has to return before
+// the next starts, so slow parties cannot make heartbeat passes pile up. A
+// [limit] above zero runs that many passes and returns, which is how the
+// scheduling is tested without waiting for the production interval.
+func runHeartbeatPasses(interval time.Duration, limit int, pass func()) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
-
-	for range ticker.C {
-		now := clock.NowMs()
-		for _, p := range store.All() {
-			if len(hubInst.MembersOnline(p.Code)) > 0 {
-				p.Lock()
-				sf := stateFrame(p)
-				p.Unlock()
-				hubInst.Broadcast(p.Code, sf, "")
+	for {
+		<-ticker.C
+		pass()
+		if limit > 0 {
+			limit--
+			if limit == 0 {
+				return
 			}
 		}
+	}
+}
 
-		changed := store.Sweep(now)
-		for _, p := range changed {
-			p.Lock()
-			mf := membersFrame(p)
-			p.Unlock()
-			hubInst.Broadcast(p.Code, mf, "")
-		}
+// heartbeatFanOut writes one party's heartbeat per goroutine, because a single
+// broadcast waits for every target write and each of those is capped by the
+// socket write deadline: sequentially, one client that stopped reading would hold
+// the heartbeat of every party after it [SEC-13].
+//
+// A panic in one party's write is contained rather than fatal, since it now runs
+// on a goroutine of its own.
+func heartbeatFanOut(codes []string, beat func(code string)) {
+	var wg sync.WaitGroup
+	for _, code := range codes {
+		wg.Add(1)
+		go func(c string) {
+			defer wg.Done()
+			defer func() {
+				if r := recover(); r != nil {
+					log.Printf("heartbeat for party %s panicked: %v", c, r)
+				}
+			}()
+			beat(c)
+		}(code)
+	}
+	wg.Wait()
+}
 
-		activeCodes := hubInst.ActiveCodes()
-		liveParties := store.All()
-		liveMap := make(map[string]bool)
-		for _, lp := range liveParties {
-			liveMap[lp.Code] = true
+func heartbeatPass() {
+	now := clock.NowMs()
+	codes := make([]string, 0, 8)
+	frames := make(map[string]interface{}, 8)
+	for _, p := range store.All() {
+		if len(hubInst.MembersOnline(p.Code)) == 0 {
+			continue
 		}
-		for _, code := range activeCodes {
-			if !liveMap[code] {
-				hubInst.DropParty(code)
-			}
+		p.Lock()
+		frames[p.Code] = stateFrame(p)
+		p.Unlock()
+		codes = append(codes, p.Code)
+	}
+	heartbeatFanOut(codes, func(code string) {
+		hubInst.Broadcast(code, frames[code], "")
+	})
+
+	changed := store.Sweep(now)
+	for _, p := range changed {
+		p.Lock()
+		mf := membersFrame(p)
+		p.Unlock()
+		hubInst.Broadcast(p.Code, mf, "")
+	}
+
+	activeCodes := hubInst.ActiveCodes()
+	liveParties := store.All()
+	liveMap := make(map[string]bool)
+	for _, lp := range liveParties {
+		liveMap[lp.Code] = true
+	}
+	for _, code := range activeCodes {
+		if !liveMap[code] {
+			hubInst.DropParty(code)
 		}
 	}
 }

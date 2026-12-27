@@ -6,7 +6,6 @@ import android.os.Looper
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
-import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.annotation.MainThread
@@ -35,12 +34,13 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import com.music.bitchord.data.web.QuietWebChromeClient
 
 class PoTokenWebView private constructor(
     context: Context,
     // to be used exactly once only during initialization!
     private val continuation: Continuation<PoTokenWebView>,
-) {
+) : PoTokenMinter {
     private val webView = WebView(context)
     private val scope = MainScope()
 
@@ -57,7 +57,7 @@ class PoTokenWebView private constructor(
      * delivered reliably enough on its own; callers check this to recreate immediately.
      */
     @Volatile
-    var isDead: Boolean = false
+    override var isDead: Boolean = false
         private set
     private val poTokenContinuations =
         Collections.synchronizedMap(ArrayMap<String, Continuation<String>>())
@@ -79,7 +79,7 @@ class PoTokenWebView private constructor(
         // so that we can run async functions and get back the result
         webView.addJavascriptInterface(this, JS_INTERFACE)
 
-        webView.webChromeClient = object : WebChromeClient() {
+        webView.webChromeClient = object : QuietWebChromeClient() {
             override fun onConsoleMessage(m: ConsoleMessage): Boolean {
                 val msg = m.message()
                 // Log all console messages for debugging
@@ -113,7 +113,8 @@ class PoTokenWebView private constructor(
                         }
                     }
                 }
-                return super.onConsoleMessage(m)
+                // Recorded above for Copy Log; handled, so WebView does not echo it to logcat.
+                return true
             }
         }
 
@@ -147,9 +148,7 @@ class PoTokenWebView private constructor(
         TrackLog.d(TAG, "loadHtmlAndObtainBotguard() called")
 
         scope.launch(exceptionHandler) {
-            val html = withContext(Dispatchers.IO) {
-                webView.context.assets.open("po_token.html").bufferedReader().use { it.readText() }
-            }
+            val html = PO_TOKEN_HTML
 
             // calls downloadAndRunBotguard() when the page has finished loading
             val data = html.replaceFirst("</script>", "\n$JS_INTERFACE.downloadAndRunBotguard()</script>")
@@ -258,7 +257,7 @@ class PoTokenWebView private constructor(
     //endregion
 
     //region Obtaining poTokens
-    suspend fun generatePoToken(identifier: String): String {
+    override suspend fun generatePoToken(identifier: String): String {
         if (isDead || closed) {
             // Fail fast (no fixed timeout wait): PoTokenGenerator's retry path recreates the
             // WebView from scratch.
@@ -345,7 +344,7 @@ class PoTokenWebView private constructor(
         popPoTokenContinuation(requestKey)?.resume(poToken)
     }
 
-    val isExpired: Boolean
+    override val isExpired: Boolean
         get() = Instant.now().isAfter(expirationInstant)
     //endregion
 
@@ -407,7 +406,7 @@ class PoTokenWebView private constructor(
         }
     }
 
-    fun close() {
+    override fun close() {
         if (closed) return
         closed = true
 

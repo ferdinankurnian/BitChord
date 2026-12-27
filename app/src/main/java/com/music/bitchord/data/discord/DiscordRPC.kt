@@ -4,6 +4,7 @@ import android.content.Context
 import com.music.bitchord.R
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.model.youTubeThumbnailFallback
 import com.my.kizzy.rpc.KizzyRPC
 import com.my.kizzy.rpc.RpcImage
 import java.util.Locale
@@ -14,7 +15,8 @@ import java.util.Locale
  * This talks to Discord as a *user*, over the same gateway its own client
  * uses — there is no official API for a third-party app to set a user's
  * presence, so the token in [token] is the account's own bearer token and the
- * socket identifies itself as Discord Android (see [SuperProperties]). That is
+ * socket identifies itself as Discord's web client in Android Chrome, the
+ * session the token was signed in on (see [SuperProperties]). That is
  * the only way this feature can exist, and it is why the settings screen warns
  * about it before asking for a login.
  *
@@ -35,9 +37,9 @@ class DiscordRPC(
     token: String,
 ) : KizzyRPC(
     token = token,
-    os = "Android",
-    browser = "Discord Android",
-    device = android.os.Build.DEVICE,
+    os = SuperProperties.OS,
+    browser = SuperProperties.BROWSER,
+    device = "",
     userAgent = SuperProperties.userAgent,
     superPropertiesBase64 = SuperProperties.superPropertiesBase64,
 ) {
@@ -84,17 +86,11 @@ class DiscordRPC(
 
         val buttonsList = mutableListOf<Pair<String, String>>()
         if (button1Visible) {
-            val resolvedText = resolveVariables(
-                button1Text.ifEmpty { DEFAULT_BUTTON_1 },
-                song,
-            )
+            val resolvedText = buttonLabel(button1Text, DEFAULT_BUTTON_1, song)
             buttonsList.add(resolvedText to watchUrl(song))
         }
         if (button2Visible) {
-            val resolvedText = resolveVariables(
-                button2Text.ifEmpty { DEFAULT_BUTTON_2 },
-                song,
-            )
+            val resolvedText = buttonLabel(button2Text, DEFAULT_BUTTON_2, song)
             buttonsList.add(resolvedText to PROJECT_URL)
         }
 
@@ -116,14 +112,15 @@ class DiscordRPC(
             // thumbnail our lists use is 160px and reads soft blown up to the
             // 96dp sleeve in a presence card.
             //
-            // Never left null: an activity without a large_image falls back to
-            // the icon of whichever application [APPLICATION_ID] points at, and
-            // that icon isn't ours to set. A track with no artwork — or with
-            // artwork Discord can't reach, which is anything that isn't an http
-            // URL — gets our own launcher icon instead.
-            largeImage = RpcImage.ExternalImage(
-                song.artworkAt(ART_PX)?.takeIf { it.startsWith("http") } ?: FALLBACK_ART_URL,
-            ),
+            // A track with no artwork — or with artwork Discord can't reach,
+            // which is anything that isn't an http URL — sends none, and Discord
+            // draws the BitChord application's own icon in its place.
+            // Discord fetches it with no fallback, so a YouTube cover goes at
+            // the size every video has rather than one an old upload 404s on.
+            largeImage = song.artworkAt(ART_PX)
+                ?.let { youTubeThumbnailFallback(it) ?: it }
+                ?.takeIf { it.startsWith("http") }
+                ?.let(RpcImage::ExternalImage),
             smallImage = null,
             // The card's optional third information line. Kept absent for
             // ordinary lossy streams so Discord only calls attention to a
@@ -136,7 +133,7 @@ class DiscordRPC(
             since = currentTime,
             startTime = calculatedStartTime,
             endTime = currentTime + adjustedRemainingDuration,
-            applicationId = APPLICATION_ID,
+            applicationId = DiscordApplication.ID,
             status = status,
         )
     }
@@ -151,39 +148,13 @@ class DiscordRPC(
         context.getString(R.string.app_name).removeSuffix(" Dev")
 
     companion object {
-        /**
-         * The Discord application this presence is attributed to.
-         *
-         * Two things need it: the endpoint that mirrors an arbitrary artwork
-         * URL onto Discord's CDN (Discord will not render a `large_image` it
-         * does not host), and the buttons, which it drops entirely from an
-         * activity with no application id.
-         *
-         * It does *not* decide the name shown on the profile — that is
-         * `name` in the activity payload, which [appName] fills in. Register
-         * an application at https://discord.com/developers/applications and
-         * paste its id here to have the artwork proxied and the buttons
-         * attributed under your own app rather than the upstream project's.
-         */
-        private const val APPLICATION_ID = "1411019391843172514"
-
-        const val PROJECT_URL = "https://github.com/kushagrasinghx/BitChord"
+        const val PROJECT_URL = "https://github.com/TeamBitChord/BitChord"
 
         const val DEFAULT_BUTTON_1 = "Listen on YouTube Music"
         const val DEFAULT_BUTTON_2 = "Visit BitChord"
 
         /** Discord draws the sleeve at roughly 96dp; 480px covers it on any density. */
         private const val ART_PX = 480
-
-        /**
-         * The sleeve drawn for a track with no usable artwork.
-         *
-         * Has to be a URL Discord's mirroring endpoint can fetch, so it points
-         * at the launcher icon in the repo rather than the copy bundled in the
-         * APK — a `res/` drawable has no address the presence can carry.
-         */
-        private const val FALLBACK_ART_URL =
-            "https://raw.githubusercontent.com/kushagrasinghx/BitChord/main/app/src/main/ic_launcher-playstore.png"
 
         fun watchUrl(song: Song): String =
             "https://music.youtube.com/watch?v=${song.videoId}"
@@ -197,6 +168,24 @@ class DiscordRPC(
                 .replace("{song_name}", song.title)
                 .replace("{artist_name}", song.artist)
                 .replace("{album_name}", song.albumName ?: "")
+        }
+
+        /** Discord drops a whole activity whose button label isn't 1 to 32 characters. */
+        const val BUTTON_LABEL_MAX = 32
+
+        /**
+         * A button's label with its variables filled in, kept to what Discord
+         * accepts: cut to fit with an ellipsis, and [fallback] when it comes
+         * out empty (an {album_name} for a single), so a long song name never
+         * takes the whole card down (#1258).
+         */
+        fun buttonLabel(text: String, fallback: String, song: Song): String {
+            val label = resolveVariables(text.ifEmpty { fallback }, song).trim()
+            if (label.isEmpty()) return fallback
+            if (label.codePointCount(0, label.length) <= BUTTON_LABEL_MAX) return label
+            // By code point, so an emoji is never cut in half.
+            val end = label.offsetByCodePoints(0, BUTTON_LABEL_MAX - 1)
+            return label.substring(0, end).trimEnd() + "…"
         }
     }
 }

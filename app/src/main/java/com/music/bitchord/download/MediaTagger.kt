@@ -82,7 +82,8 @@ object MediaTagger {
 
     /** Fetch artwork before publication so batch downloads can overlap it with audio. */
     internal fun artworkFor(context: Context, track: Song): Artwork? {
-        if (track.thumbnailUrl.isNullOrBlank()) {
+        val thumbnailUrl = track.thumbnailUrl
+        if (thumbnailUrl.isNullOrBlank()) {
             // Said out loud rather than returned as a quiet null. An album's own
             // track rows carry no artwork — the release is billed once in the
             // header — so a row that gets this far without having the release's
@@ -93,7 +94,7 @@ object MediaTagger {
             Log.d(TAG, "no artwork url for ${track.videoId}; saving it without a cover")
             return null
         }
-        cachedArtwork(context, track.thumbnailUrl)?.let { return it }
+        cachedArtwork(context, thumbnailUrl)?.let { return it }
         return fetchCover(track)
     }
 
@@ -132,10 +133,10 @@ object MediaTagger {
      * album and playlist records an image that remains available offline.
      */
     internal fun persistArtwork(context: Context, sourceUrl: String?, artwork: Artwork?): String? {
-        if (sourceUrl.isNullOrBlank() || artwork == null || artwork.bytes.isEmpty()) return null
+        if (artwork == null || artwork.bytes.isEmpty()) return null
         return runCatching {
             val folder = File(context.filesDir, "download-artwork")
-            val target = artworkFile(context, sourceUrl)
+            val target = artworkFile(context, sourceUrl, artwork)
             val name = target.name
             synchronized(artworkFileLock) {
                 if (!target.exists()) {
@@ -172,10 +173,54 @@ object MediaTagger {
             ?.let { Artwork(it, "image/jpeg") }
     }.getOrNull()
 
-    private fun artworkFile(context: Context, sourceUrl: String): File {
-        val name = MessageDigest.getInstance("SHA-256")
-            .digest(sourceUrl.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it.toInt() and 0xFF) } + ".jpg"
+    /**
+     * Sidecars no download record points at, older than a download could still
+     * be running. Deleting a track forgets its metadata but not the shared
+     * cover file, so without this sweep every cover ever downloaded is kept
+     * forever.
+     */
+    internal fun orphanedArtwork(
+        root: File,
+        referencedNames: Set<String>,
+        nowMillis: Long,
+        minAgeMillis: Long = DownloadStore.ORPHAN_MIN_AGE_MS,
+    ): List<File> {
+        val entries = root.listFiles() ?: return emptyList()
+        return entries.filter { entry ->
+            entry.isFile &&
+                entry.name.endsWith(".jpg", ignoreCase = true) &&
+                entry.name !in referencedNames &&
+                nowMillis - entry.lastModified() >= minAgeMillis
+        }
+    }
+
+    internal fun reclaimOrphanedArtwork(
+        context: Context,
+        referencedNames: Set<String>,
+        nowMillis: Long = System.currentTimeMillis(),
+        minAgeMillis: Long = DownloadStore.ORPHAN_MIN_AGE_MS,
+    ): Int {
+        val removed = orphanedArtwork(
+            File(context.filesDir, "download-artwork"),
+            referencedNames,
+            nowMillis,
+            minAgeMillis,
+        ).count { it.delete() }
+        if (removed > 0) Log.d(TAG, "reclaimed $removed orphaned artwork sidecars")
+        return removed
+    }
+
+    private fun artworkFile(context: Context, sourceUrl: String?, artwork: Artwork? = null): File {
+        val name: String
+        if (sourceUrl.isNullOrBlank()) {
+            name = MessageDigest.getInstance("SHA-256")
+                .digest(artwork?.bytes ?: byteArrayOf())
+                .joinToString("") { "%02x".format(it.toInt() and 0xFF) } + ".jpg"
+        } else {
+            name = MessageDigest.getInstance("SHA-256")
+                .digest(sourceUrl.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it.toInt() and 0xFF) } + ".jpg"
+        }
         return File(File(context.filesDir, "download-artwork"), name)
     }
 
@@ -215,8 +260,11 @@ object MediaTagger {
         val original = readAll(context, uri) ?: return
         val tagged = runCatching {
             when (extension) {
+                // Indexed first: a fragmented file saved without a `sidx`
+                // plays but cannot seek. Returns [original] when it has
+                // nothing to add, so the identity check below still holds.
                 "m4a" -> Mp4Tagger.tag(
-                    original,
+                    Mp4Sidx.ensure(original),
                     track.title,
                     track.artist,
                     track.albumName,
