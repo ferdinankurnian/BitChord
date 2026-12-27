@@ -198,6 +198,7 @@ internal fun rememberAutoMixCanvasPair(
     val host = PlayerPlatform.host
     val feed = host.autoMixVisualState
     val enabled by PlayerSettings.animatedCanvas.collectAsStateWithLifecycle()
+    val portraitAnimatedCanvas by PlayerSettings.portraitAnimatedCanvas.collectAsStateWithLifecycle()
     val metered by PlayerSettings.meteredConnection.collectAsStateWithLifecycle()
     val cellular by PlayerSettings.canvasOverCellular.collectAsStateWithLifecycle()
     val spotifyDisabled by PlayerSettings.disableSpotifyCanvas.collectAsStateWithLifecycle()
@@ -208,11 +209,16 @@ internal fun rememberAutoMixCanvasPair(
     val currentQueue by rememberUpdatedState(queue)
     val pair = remember(feed) { AutoMixCanvasPair() }
     val canvasAllowed = enabled && (metered != true || cellular)
-    LaunchedEffect(canvasAllowed, spotifyDisabled, spotifyFirst, landscape, fullWindow, fullBleed) {
+    LaunchedEffect(
+        canvasAllowed, portraitAnimatedCanvas, spotifyDisabled, spotifyFirst, landscape, fullWindow, fullBleed,
+    ) {
         pair.invalidatePromotion()
     }
     // Rotation and layout changes cancel the effect, but cannot prepare the same generation again.
-    LaunchedEffect(feed, allowed, spotifyDisabled, spotifyFirst, landscape, fullWindow, fullBleed, artworkGate) {
+    LaunchedEffect(
+        feed, allowed, portraitAnimatedCanvas, spotifyDisabled, spotifyFirst,
+        landscape, fullWindow, fullBleed, artworkGate,
+    ) {
         if (feed == null || !host.supportsAutoMixCanvas || !allowed || !artworkGate.enabled) return@LaunchedEffect
         var active: AutoMixCanvasTracks? = null
         var resolve: Job? = null
@@ -275,7 +281,7 @@ internal fun rememberAutoMixCanvasPair(
                             // An incoming Spotify Canvas reveals as its cover; the ordinary
                             // selected-track path brings the clip in once the mix has promoted.
                             ?.takeUnless { it.retiresBeforeAutoMix }
-                            ?.nowPlayingRendition(fullWindow) ?: return@launch
+                            ?.nowPlayingRendition(fullWindow && portraitAnimatedCanvas) ?: return@launch
                         if (sealed || active !== tracks || !tracks.beforeIncomingDeadline(feed.value)) return@launch
                         tracks.incomingClip = tracks.pinnedClip?.takeIf { it.url == clip.url } ?: clip
                         if (clip.url == tracks.pinnedClip?.url) tracks.incomingReady = true
@@ -334,9 +340,9 @@ internal fun sharesHeroRevealFootprint(
 /** Spotify's full-screen Canvas never takes part in an AutoMix reveal; see [AutoMixCanvasPair.beginMix]. */
 internal val CanvasArtwork.retiresBeforeAutoMix: Boolean get() = source == CanvasSource.SPOTIFY
 
-internal fun CanvasArtwork.nowPlayingRendition(fullWindow: Boolean): CanvasArtwork {
+internal fun CanvasArtwork.nowPlayingRendition(usePortrait: Boolean): CanvasArtwork {
     val tall = portraitUrl
-    return if (tall != null && fullWindow) copy(url = tall, fallbackUrl = url, portraitUrl = null) else this
+    return if (tall != null && usePortrait) copy(url = tall, fallbackUrl = url, portraitUrl = null) else this
 }
 
 /** Both videos use one keyed call site within the same artwork layout. */

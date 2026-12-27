@@ -268,6 +268,7 @@ fun SettingsScreen(
     val liquidGlassSupported = isGlassSupported()
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
     val animatedCanvas by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
+    val portraitAnimatedCanvas by AppSettings.portraitAnimatedCanvas.collectAsStateWithLifecycle()
     val disableArtistVideo by AppSettings.disableArtistVideo.collectAsStateWithLifecycle()
     val canvasOverCellular by AppSettings.canvasOverCellular.collectAsStateWithLifecycle()
     val signatureApiEnabled by AppSettings.signatureApiEnabled.collectAsStateWithLifecycle()
@@ -1438,6 +1439,16 @@ fun SettingsScreen(
                     },
                     onClick = { AppSettings.setAnimatedCanvas(!animatedCanvas) },
                 )
+            }
+            if (animatedCanvas) {
+                val portraitMotionTitle = stringResource(R.string.portrait_animated_cover_art)
+                row(portraitMotionTitle, "apple", "3:4", "portrait", "motion", "canvas", divided = false) {
+                    SettingsSubRow(
+                        title = portraitMotionTitle,
+                        checked = portraitAnimatedCanvas,
+                        onCheckedChange = AppSettings::setPortraitAnimatedCanvas,
+                    )
+                }
             }
             val disableArtistVideoTitle = stringResource(R.string.disable_artist_video)
             row(disableArtistVideoTitle, "artist", "video", "motion") {

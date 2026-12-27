@@ -110,6 +110,21 @@ class AutoMixCanvasTest {
     }
 
     @Test
+    fun portraitMotionArtCanBeSelectedWhileSquareRenditionRemainsAvailable() {
+        val apple = CanvasArtwork(
+            url = "square.m3u8",
+            portraitUrl = "portrait.m3u8",
+            source = CanvasSource.APPLE,
+        )
+
+        assertEquals("square.m3u8", apple.nowPlayingRendition(usePortrait = false).url)
+        val portrait = apple.nowPlayingRendition(usePortrait = true)
+        assertEquals("portrait.m3u8", portrait.url)
+        assertEquals("square.m3u8", portrait.fallbackUrl)
+        assertNull(portrait.portraitUrl)
+    }
+
+    @Test
     fun onlyStartedMixedArtworkUsesTheMovingSleeve() {
         val tracks = AutoMixCanvasTracks(1L, outgoing, incoming, clip) { visual }
         assertFalse(tracks.usesGestureSleeve(gesturing = true))

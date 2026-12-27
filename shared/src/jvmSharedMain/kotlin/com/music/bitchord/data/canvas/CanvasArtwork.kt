@@ -31,9 +31,9 @@ data class CanvasArtwork(
     val album: String? = null,
     val source: CanvasSource = CanvasSource.OTHER,
     /**
-     * The same clip framed 3:4, when the provider has one. Only the phone
-     * player takes it (it runs the clip under the whole screen); everywhere
-     * else keeps the square [url].
+     * The same clip framed 3:4, when the provider has one. The phone player's
+     * portrait-motion-art preference selects it independently of the still
+     * cover's shape; other surfaces keep the square [url].
      */
     val portraitUrl: String? = null,
 ) {

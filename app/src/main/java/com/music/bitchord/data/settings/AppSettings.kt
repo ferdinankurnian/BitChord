@@ -673,6 +673,8 @@ object AppSettings {
      * all. See [CanvasRepository][com.music.bitchord.data.canvas.CanvasRepository].
      */
     val animatedCanvas = MutableStateFlow(true)
+    /** Uses a provider's 3:4 motion-art rendition without changing the still cover's shape. */
+    val portraitAnimatedCanvas = MutableStateFlow(true)
     val disableArtistVideo = MutableStateFlow(false)
 
     /**
@@ -1333,6 +1335,7 @@ object AppSettings {
             reduceDynamicBlur.value = false
         }
         animatedCanvas.value = prefs.getBoolean(KEY_ANIMATED_CANVAS, true)
+        portraitAnimatedCanvas.value = prefs.getBoolean(KEY_PORTRAIT_ANIMATED_CANVAS, true)
         disableArtistVideo.value = prefs.getBoolean(KEY_DISABLE_ARTIST_VIDEO, false)
         canvasOverCellular.value = prefs.getBoolean(KEY_CANVAS_OVER_CELLULAR, false)
         disableSpotifyCanvas.value = prefs.getBoolean(KEY_DISABLE_SPOTIFY_CANVAS, false)
@@ -2071,6 +2074,11 @@ object AppSettings {
     fun setAnimatedCanvas(value: Boolean) {
         animatedCanvas.value = value
         prefs.edit().putBoolean(KEY_ANIMATED_CANVAS, value).apply()
+    }
+
+    fun setPortraitAnimatedCanvas(value: Boolean) {
+        portraitAnimatedCanvas.value = value
+        prefs.edit().putBoolean(KEY_PORTRAIT_ANIMATED_CANVAS, value).apply()
     }
 
     fun setDisableArtistVideo(value: Boolean) {
@@ -2812,6 +2820,7 @@ object AppSettings {
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
     private const val KEY_LYRICS_DISPLAY_MODE = "lyrics_display_mode"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"
+    private const val KEY_PORTRAIT_ANIMATED_CANVAS = "portrait_animated_canvas"
     private const val KEY_DISABLE_ARTIST_VIDEO = "disable_artist_video"
     private const val KEY_CANVAS_OVER_CELLULAR = "canvas_over_cellular"
     private const val KEY_DISABLE_SPOTIFY_CANVAS = "disable_spotify_canvas"
